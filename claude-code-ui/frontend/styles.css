@@ -1671,6 +1671,15 @@ body.artifact-resizing iframe { pointer-events: none; }
 }
 .call-screen.hidden { display: none; }
 .call-top { text-align: center; }
+.call-kind {
+  display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 14px;
+  border-radius: 999px; background: color-mix(in srgb, var(--text-muted) 14%, transparent);
+}
+.call-kind button {
+  border: none; background: none; color: var(--text-muted); cursor: pointer;
+  font: inherit; font-size: 13px; padding: 5px 14px; border-radius: 999px;
+}
+.call-kind button.active { background: var(--accent); color: var(--accent-ink); }
 .call-name { font-size: 26px; font-weight: 600; letter-spacing: .01em; }
 .call-timer { font-size: 15px; color: var(--text-muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
 .call-engine { font-size: 11px; color: var(--text-muted); margin-top: 6px; opacity: .8; }

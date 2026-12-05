@@ -18,7 +18,7 @@ import { hideThinking, showThinking } from './thinking.js';
 import { appendAgentReport, appendAssistantText, appendTextDelta, finishStream, appendCompactedDivider, appendErrorBubble, appendInfoLine, appendResultLine, appendTaskNotice, appendToolResult, appendToolUse, appendUserBubble, endToolGroup, renderHistory } from './transcript.js';
 import { renderTasks, updateTasksVisibility } from './tasks.js';
 import { applyWorkspaceEntries, applyWorkspaceState, applyWorkspaceResult, applyPreviews } from './workspace.js';
-import { applyWorkspaceStat, applyWriteResult, applyDeleteResult, applyTurnArtifacts, setConversationArtifacts } from './artifacts.js';
+import { applyWorkspaceStat, applyWriteResult, applyDeleteResult, applyTurnArtifacts, setConversationArtifacts, openArtifact } from './artifacts.js';
 import { applySearchResults, applySessionActionResult } from './sessions.js';
 import { applyTurns, applyRewindResult } from './changes.js';
 import { applySessionMode, applySessionModes } from './modes.js';
@@ -339,6 +339,13 @@ export function handleServerMessage(msg) {
 
     case 'workspace':
       applyWorkspaceEntries(msg.entries);
+      break;
+
+    case 'brainstorm_saved':
+      showToast(`Brainstorm saved — ${msg.rel}${msg.ideas ? ` · ${msg.ideas} idea${msg.ideas > 1 ? 's' : ''} added to the bank` : ''}`, {
+        action: { label: 'Open', fn: () => openArtifact(msg.rel) },
+        timeout: 15000,
+      });
       break;
 
     case 'scheduled_tasks':

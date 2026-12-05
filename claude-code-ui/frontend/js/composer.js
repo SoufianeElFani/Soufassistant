@@ -113,7 +113,7 @@ inputForm.onsubmit = async (e) => {
     roles: currentRoleIds(),
     ...(steer ? {} : toolboxFields()),
     ...confidentialFields(),
-    ...voiceFields(),
+    ...voiceFields(text),
     ...(steer ? { steer: true } : {}),
   }));
   if (!steer) afterSend();

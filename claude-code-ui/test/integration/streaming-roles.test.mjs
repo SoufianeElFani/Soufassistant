@@ -6,6 +6,8 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, userLine } from '../helpers/server-harness.mjs';
+import { readFileSync, readdirSync } from 'fs';
+import path from 'path';
 
 const lastQuery = (h) => h.records('query').at(-1).options;
 
@@ -148,5 +150,38 @@ describe('a spoken conversation', () => {
     c.send({ type: 'prompt', text: 'typed', permissionMode: 'bypass' });
     await c.waitFor((m) => m.type === 'text' && m.text === 'typed');
     assert.doesNotMatch(lastQuery(h).systemPromptText, /Spoken conversation/);
+  });
+});
+
+describe('a brainstorm call', () => {
+  let h;
+  const summary = '# Brainstorm — Agenda vocal\n\n_date_\n\n## Idées\n### Dicter\n\n<!-- banque -->\n- **Agenda vocal** — dicter — à tester';
+  before(async () => {
+    h = await startServer({ scenario: { runs: [{ steps: [{ text: 'Si je reformule…' }] }, { steps: [{ text: summary }] }, { steps: [{ text: 'next' }] }] } });
+  });
+  after(async () => { await h.stop(); });
+
+  test('the sparring-partner prompt, then the summary saved as a note and to the idea bank', async () => {
+    const c = await h.connect();
+    await c.waitFor('history');
+    c.send({ type: 'prompt', text: 'une idée', permissionMode: 'bypass', voice: true, brainstorm: 'on' });
+    await c.waitFor('result');
+    const sp = lastQuery(h).systemPromptText;
+    assert.match(sp, /## Spoken conversation[\s\S]*## Brainstorm/);
+    assert.doesNotMatch(sp, /idea bank \(/, 'no bank yet');
+
+    c.send({ type: 'prompt', text: 'Fais la synthèse du brainstorm.', permissionMode: 'bypass', brainstorm: 'wrapup' });
+    const saved = await c.waitFor('brainstorm_saved');
+    assert.match(lastQuery(h).systemPromptText, /## Brainstorm summary/);
+    assert.doesNotMatch(lastQuery(h).systemPromptText, /Spoken conversation/);
+    assert.match(saved.rel, /^06_Brainstorms\/\d{4}-\d{2}-\d{2}_Brainstorm_Agenda_vocal\.md$/);
+    assert.equal(saved.ideas, 1);
+    const dir = path.join(h.dataDir, 'workspace', '06_Brainstorms');
+    assert.deepEqual(readdirSync(dir).sort(), [path.basename(saved.rel), 'Banque_idees.md'].sort());
+    assert.doesNotMatch(readFileSync(saved.file, 'utf8'), /banque/);
+
+    c.send({ type: 'prompt', text: 'encore', permissionMode: 'bypass', voice: true, brainstorm: 'on' });
+    await c.waitFor((m) => m.type === 'text' && m.text === 'next');
+    assert.match(lastQuery(h).systemPromptText, /idea bank[\s\S]*Agenda vocal/, 'the next brainstorm sees the bank');
   });
 });

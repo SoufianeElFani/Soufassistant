@@ -22,6 +22,13 @@
  *                 Whisper listening you can also just talk over it. Prompts
  *                 carry `voice: true` (the server asks for short spoken answers)
  *                 and, with "Fast model during calls", Haiku at low effort.
+ *   💡 brainstorm the call screen's other kind (its Call | Brainstorm switch,
+ *                 remembered): same rhythm, but prompts also carry
+ *                 `brainstorm: 'on'` — Claude is a sparring partner that sees
+ *                 the idea bank (server/lib/brainstorm.js) — and Sonnet instead
+ *                 of Haiku. Hanging up sends one last, typed-style turn with
+ *                 `brainstorm: 'wrapup'`: Claude writes the summary, the server
+ *                 saves it as a note and adds the ideas to the bank.
  *
  * The microphone needs a secure page (HTTPS) and the user's permission.
  */
@@ -44,6 +51,8 @@ const timerEl = $('call-timer');
 const engineEl = $('call-engine');
 const muteBtn = $('call-mute');
 const hangupBtn = $('call-hangup');
+const nameEl = $('call-name');
+const kindBtns = [...document.querySelectorAll('#call-kind [data-kind]')];
 
 let server = { stt: false, tts: false };
 fetch(`${wsBase}/api/voice/status`).then((r) => r.json()).then((s) => { server = s || server; }).catch(() => {});
@@ -383,7 +392,7 @@ function sayBrowser(text) {
 // ── The call ────────────────────────────────────────────────────────────────
 const call = {
   on: false, state: 'idle', engine: null, mic: null, rec: null, muted: false,
-  awaiting: false, block: '', spoken: 0, startedAt: 0, timer: null, wake: null,
+  awaiting: false, block: '', spoken: 0, startedAt: 0, timer: null, wake: null, brainstormed: false,
 
   setState(state, text) {
     call.state = state;
@@ -463,6 +472,7 @@ const call = {
     call.line('you', text);
     if (!S.isConnected) { call.setState('idle', 'Not connected — waiting…'); return; }
     call.awaiting = true;
+    if (callKind() === 'brainstorm') call.brainstormed = true;
     call.block = '';
     call.spoken = 0;
     call.setState('thinking');
@@ -521,14 +531,54 @@ const call = {
   },
 };
 
-/** Fields the composer adds to a prompt sent during a call. */
-export function voiceFields() {
+// ── Call or brainstorm ──────────────────────────────────────────────────────
+export function callKind() { return pref('callKind', 'call') === 'brainstorm' ? 'brainstorm' : 'call'; }
+function showKind() {
+  const kind = callKind();
+  for (const b of kindBtns) {
+    b.classList.toggle('active', b.dataset.kind === kind);
+    b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
+  }
+  if (nameEl) nameEl.textContent = kind === 'brainstorm' ? 'Brainstorm' : 'Claude';
+  screen.dataset.kind = kind;
+  if (call.on) engineEl.textContent = engineLabel();
+}
+for (const b of kindBtns) b.onclick = () => { localStorage.setItem('callKind', b.dataset.kind); showKind(); };
+function engineLabel() {
+  const fast = pref('callFast', 'on') === 'on' ? (callKind() === 'brainstorm' ? ' · Sonnet' : ' · Haiku') : '';
+  return `${call.engine === 'whisper' ? 'Whisper (local)' : 'Browser'} · ${speakEngine() === 'ha' ? 'HA voice' : 'Browser voice'}${fast}`;
+}
+
+// The brainstorm summary, sent once the call is over (and any reply finished).
+// The composer's submit is async (the confidential check may wait on the user),
+// so the flag goes with the prompt whose text is the summary request, and only it.
+let wrapup = 'none';   // none → queued (waiting for the turn to end) → sending
+let wrapupText = '';
+function sendWrapup() {
+  if (!S.isConnected) { wrapup = 'none'; showToast('Not connected — the brainstorm summary was not written. Ask for it in the chat.', { kind: 'warn' }); return; }
+  wrapup = 'sending';
+  wrapupText = voiceLang().startsWith('fr') ? 'Fais la synthèse du brainstorm.' : 'Write up the brainstorm.';
+  setInput(wrapupText);
+  inputForm.requestSubmit();
+}
+
+/** Fields the composer adds to a prompt sent during a call (or the brainstorm's summary). */
+export function voiceFields(text) {
+  if (wrapup === 'sending') {
+    wrapup = 'none';
+    if (text === wrapupText) return { brainstorm: 'wrapup' };
+  }
   if (!call.on) return {};
-  return pref('callFast', 'on') === 'on' ? { voice: true, model: 'claude-haiku-5-5', effort: 'low' } : { voice: true };
+  const fast = pref('callFast', 'on') === 'on';
+  if (callKind() === 'brainstorm') return { voice: true, brainstorm: 'on', ...(fast ? { model: 'claude-sonnet-5-5', effort: 'low' } : {}) };
+  return fast ? { voice: true, model: 'claude-haiku-5-5', effort: 'low' } : { voice: true };
 }
 export function voiceOnDelta(text) { if (call.on) call.delta(text); }
 export function voiceOnText(text) { if (call.on) call.text(text); }
-export function voiceOnTurnEnd() { if (call.on) call.turnEnd(); }
+export function voiceOnTurnEnd() {
+  if (call.on) call.turnEnd();
+  else if (wrapup === 'queued') setTimeout(() => { if (wrapup === 'queued' && !S.isRunning) sendWrapup(); }, 0);
+}
 
 async function startCall() {
   if (call.on) return;
@@ -542,9 +592,10 @@ async function startCall() {
     try { call.mic = await openMic(); }
     catch (e) { showToast(explain(e), { kind: 'warn' }); return; }
   }
-  Object.assign(call, { on: true, muted: false, awaiting: false, block: '', spoken: 0, startedTurn: 0, startedAt: Date.now() });
+  Object.assign(call, { on: true, muted: false, awaiting: false, block: '', spoken: 0, startedTurn: 0, startedAt: Date.now(), brainstormed: false });
+  wrapup = 'none';
   logEl.innerHTML = '';
-  engineEl.textContent = `${engine === 'whisper' ? 'Whisper (local)' : 'Browser'} · ${speakEngine() === 'ha' ? 'HA voice' : 'Browser voice'}${pref('callFast', 'on') === 'on' ? ' · Haiku' : ''}`;
+  engineEl.textContent = engineLabel();
   muteBtn.classList.remove('active');
   screen.classList.remove('hidden');
   callBtn.classList.add('active');
@@ -570,6 +621,12 @@ export function hangUp() {
   screen.classList.add('hidden');
   callBtn.classList.remove('active');
   call.setState('idle');
+  // A brainstorm ends with its summary — once Claude has finished answering.
+  if (call.brainstormed) {
+    call.brainstormed = false;
+    if (S.isRunning) { wrapup = 'queued'; showToast('The brainstorm summary will be written once Claude has finished answering.'); }
+    else sendWrapup();
+  }
 }
 
 orb.onclick = () => {
@@ -617,5 +674,6 @@ if (fast) {
   fast.checked = pref('callFast', 'on') === 'on';
   fast.onchange = () => localStorage.setItem('callFast', fast.checked ? 'on' : 'off');
 }
+showKind();
 // Voices load asynchronously in Chrome; asking once warms the list.
 if (synth) synth.getVoices();

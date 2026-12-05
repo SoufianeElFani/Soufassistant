@@ -1,3 +1,10 @@
+## 1.9.0
+**Brainstorm out loud: a call where Claude challenges your ideas, then writes the summary.**
+- **Call | Brainstorm** at the top of the call screen (remembered). Same rhythm as a call: you talk, Claude answers when you pause. But Claude is a sparring partner, not an assistant. In two to four sentences it says your idea back so you know it came across, adds one thing (an angle, a risk, the smallest test, a link with an earlier idea) and ends with one question that pushes further. It is frank rather than flattering, and it starts no work during the call.
+- **Hanging up writes the summary.** Claude writes the gist, each idea, decisions, actions as checkboxes, open questions and the next step. The app saves it in `Claude_Travail/06_Brainstorms/AAAA-MM-JJ_Brainstorm_<Sujet>.md`, and the Drive sync carries it from there. A toast opens it. If Claude was still answering, the summary waits for the reply to finish.
+- **An idea bank that grows.** Each idea is added as one line, with a status (à creuser, à tester, décidé, abandonné), to `06_Brainstorms/Banque_idees.md`. At the next brainstorm Claude reads the end of the bank and points out links, overlaps or contradictions with earlier ideas. You can edit the bank by hand.
+- With "Fast model during calls", a brainstorm uses Sonnet rather than Haiku, because the thinking matters more than speed. Under the confidential shield the notes go to `Confidentiel/Brainstorms`, with pseudonyms only.
+
 ## 1.8.1
 **Confidential mode: English and Dutch words are no longer flagged as unknown terms.**
 - The pre-send check now reads every message with the French, English and Dutch dictionaries together, whatever its language. Before, Dutch was used only for a message detected as Dutch, so « vergadering », « offerte » or « overleg » in a French message showed up as unknown terms.

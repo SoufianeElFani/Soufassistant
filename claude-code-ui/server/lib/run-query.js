@@ -45,6 +45,7 @@ import { internalTools } from './internal-tools.js';
 import { disabledOverrides, discoverSkills, invocationName } from './skills.js';
 import { getAgent, agentFor, setSessionAgent, agentPrompt, agentSkillOverrides, agentsMessage } from './agents.js';
 import { knowledgePrompt } from './knowledge.js';
+import { brainstormDir, bankExcerpt, brainstormPrompt, wrapupPrompt, saveBrainstorm, localDate } from './brainstorm.js';
 import { CONFIDENTIAL_PROMPT, strictGuard, protectedRoots } from './vault.js';
 import { decoratedSessions, recordArtifacts, noteContested, FILE_TOOLS } from './session-tools.js';
 import { attributeArtifacts, addEvidence, RIVAL_MEMORY_MS } from './artifact-attribution.js';
@@ -138,7 +139,7 @@ function runArtifacts(run, entries) {
 /** Tool calls in one turn from which saving the procedure as a skill is offered. */
 export const SKILL_SUGGEST_STEPS = parseInt(process.env.SKILL_SUGGEST_STEPS || '12', 10);
 
-export async function runQuery(ws, { text, permissionMode, model, effort, mode, project, roles, voice = false, autoAttempts = 0, sessionKey, steer = false, agent, research = false, autonomous = false, confidential = false }) {
+export async function runQuery(ws, { text, permissionMode, model, effort, mode, project, roles, voice = false, brainstorm = null, autoAttempts = 0, sessionKey, steer = false, agent, research = false, autonomous = false, confidential = false }) {
   let key = sessionKey || viewKey();
   const existing = runFor(key);
 
@@ -217,6 +218,8 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
     backgroundTasks: new Map(), writtenPaths: new Set(), evidence: '',
     mode: runMode, project: runProject, title: runTitle(key, text), startedAt,
     autonomous: !!autonomous, research: runResearch, agentId: runAgent?.id || null, toolUses: 0,
+    // Brainstorm wrap-up (brainstorm.js): the reply's text, saved to a file at `result`.
+    wrapup: brainstorm === 'wrapup' ? { text: '' } : null,
   };
   runtime.runs.set(key, run);
   runtime.activePermMode = run.permissionMode;
@@ -269,6 +272,8 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
     runResearch ? researchPrompt(researchDir) : '', autonomous ? AUTONOMOUS_PROMPT : '',
     confidential ? CONFIDENTIAL_PROMPT : '',
     voice ? VOICE_PROMPT : '',
+    brainstorm === 'on' ? brainstormPrompt(bankExcerpt(brainstormDir({ confidential }))) : '',
+    brainstorm === 'wrapup' ? wrapupPrompt({ date: localDate(), confidential }) : '',
   ].filter(Boolean).join('\n\n');
   if (runResearch && runMode === 'chat') {
     // Chat has no file tools; research needs to write its report (fenced to the workspace).
@@ -389,7 +394,7 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
   };
 
   log('INFO', `query start: ${runMode}${runProject ? `(${runProject})` : ''} perm=${run.permissionMode} effort=${opts.effort || 'default'} ` +
-    `${runRoles.length ? `roles=${runRoles.join(',')} ` : ''}${voice ? 'voice ' : ''}` +
+    `${runRoles.length ? `roles=${runRoles.join(',')} ` : ''}${voice ? 'voice ' : ''}${brainstorm ? `brainstorm=${brainstorm} ` : ''}` +
     `model=${model || 'default'} resume=${resuming} promptLen=${text.length} running=${runtime.runs.size}`);
 
   // Streamed input — see the file header. Kept open until every background
@@ -620,6 +625,7 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
             vlog(`text: ${block.text.length} chars`);
             if (!event.parent_tool_use_id) dropStream();
             emit(run, { type: 'text', text: block.text });
+            if (run.wrapup && !event.parent_tool_use_id) run.wrapup.text += `${run.wrapup.text ? '\n\n' : ''}${block.text}`;
           } else if (block.type === 'tool_use') {
             vlog(`tool_use: ${block.name}`);
             liveToolNames.set(block.id, block.name);
@@ -711,6 +717,7 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
         await reportContextUsage(q);
         // Plan limits moved with this turn — fire-and-forget, never delays the stream.
         refreshPlanUsage({ q });
+        if (run.wrapup && event.subtype === 'success') saveWrapup(run, confidential);
         // A single streamed query can legitimately emit more than one `result`
         // — confirmed live: once for the foreground turn, then another each
         // time a background task's completion hands control back for a short
@@ -827,5 +834,21 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
         sessionId: run.sessionId,
       });
     }
+  }
+}
+
+/** A brainstorm's wrap-up reply → its note and the idea bank (brainstorm.js). Once per run. */
+function saveWrapup(run, confidential) {
+  const text = run.wrapup.text;
+  run.wrapup = null;
+  try {
+    const saved = saveBrainstorm(text, { confidential });
+    if (!saved) return;
+    log('INFO', `brainstorm saved: ${saved.file} (${saved.ideas} idea(s) to the bank)`);
+    emit(run, { type: 'brainstorm_saved', file: saved.file, rel: path.relative(workspaceRoot(), saved.file), ideas: saved.ideas });
+    broadcast({ type: 'workspace', entries: listWorkspaceEntries() });
+  } catch (e) {
+    log('WARN', `brainstorm not saved: ${e?.message || e}`);
+    emit(run, { type: 'error', message: `The brainstorm summary could not be saved: ${e?.message || e}` });
   }
 }

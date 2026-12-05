@@ -439,7 +439,11 @@
     <!-- A call with Claude (voice.js): it listens, answers aloud, listens again. -->
     <div id="call-screen" class="call-screen hidden" data-state="idle" role="dialog" aria-label="Call with Claude">
       <div class="call-top">
-        <div class="call-name">Claude</div>
+        <div id="call-kind" class="call-kind" role="group" aria-label="Kind of call">
+          <button type="button" data-kind="call" title="A conversation: short answers, quick model">Call</button>
+          <button type="button" data-kind="brainstorm" title="Think out loud: Claude challenges your ideas, then writes a summary and fills the idea bank when you hang up">Brainstorm</button>
+        </div>
+        <div id="call-name" class="call-name">Claude</div>
         <div id="call-timer" class="call-timer">00:00</div>
         <div id="call-engine" class="call-engine"></div>
       </div>

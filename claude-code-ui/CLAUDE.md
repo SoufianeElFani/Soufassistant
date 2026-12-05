@@ -56,6 +56,7 @@ loads the persisted state, and listens. Everything with behaviour lives in
 | `workspace.js` | the configurable workspace root, projects, listing and sync status |
 | `modes.js` | Chat / Code / Cowork: per-mode SDK options, the Cowork write fence, per-session modes |
 | `skills.js`, `zip.js` | the Skills panel: discovery, on/off, local CRUD, .zip export |
+| `brainstorm.js` | the call screen's Brainstorm kind: the sparring-partner prompt with the idea bank, and the wrap-up reply saved as a note + appended to `Banque_idees.md` (see "Brainstorm" below) |
 | `stt.js`, `tts.js` | voice for calls and dictation: speech to text with the Whisper app over Wyoming (`/api/stt`), text to speech through HA's TTS engine (`/api/tts`) |
 | `roles.js` | the roles (hats) a prompt is written in: the list (seeded with three), each conversation's picks, and the system-prompt section they add |
 | `session-tools.js` | conversation titles/pins, search, export, duplicate, per-turn changes and rewind |
@@ -1358,6 +1359,23 @@ which may talk to up to five numbers verified in Meta's console).
   - No 24 h window, and `MAX_CONTACTS_WEB` (20).
   - Tests: `test/helpers/fake-wa-sidecar.mjs` stands in for Baileys, selected
     through `WHATSAPP_NODE` / `WHATSAPP_SIDECAR`.
+
+## Brainstorm
+
+The call screen has a **Call | Brainstorm** switch (`voice.js`, `localStorage.callKind`).
+A brainstorm keeps the call's rhythm, but each prompt also carries `brainstorm: 'on'`
+(and Sonnet 5.5 at low effort instead of Haiku when "Fast model during calls" is on):
+`run-query.js` appends `brainstormPrompt()` after `VOICE_PROMPT`, with the last 8 kB of
+`Banque_idees.md` so Claude can link to earlier ideas. Hanging up after at least one
+brainstorm prompt sends one more turn ("Fais la synthèse du brainstorm.") with
+`brainstorm: 'wrapup'` — queued until the reply in flight ends. `voiceFields(text)` only
+flags the prompt whose text is that request, because the composer's submit is async.
+The wrap-up turn collects the top-level text into `run.wrapup`, and at a successful `result`
+`saveWrapup()` → `saveBrainstorm()` writes `<root>/06_Brainstorms/AAAA-MM-JJ_Brainstorm_<Sujet>.md`.
+The server writes it, not Claude, so this works in Chat/Cowork and with no permission prompt.
+Everything after `<!-- banque -->` is appended to the bank under a dated heading that links the note.
+Then `brainstorm_saved` → a toast with Open. Under the shield the folder is `Confidentiel/Brainstorms`.
+The env var `BRAINSTORM_DIR` overrides the folder (tests).
 
 ## Memory review and recall
 
