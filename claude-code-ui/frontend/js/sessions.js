@@ -15,6 +15,7 @@
  * now — several can, side by side — are marked, can be stopped from here, and a
  * new one still waiting for its id is listed at the top.
  */
+import { t, LOCALE } from './i18n.js';
 import { registerPanel } from './panels.js';
 import { S } from './state.js';
 import { sessionsBtn, sessionsListEl, sessionsPanel, sessionsSearch, sessionsFilterEl } from './dom.js';
@@ -42,11 +43,11 @@ let openFilesId = null;   // the row whose artifacts are unfolded
 // ── Sessions ─────────────────────────────────────────────────────────────────
 export function relTime(ms) {
   const s = Math.max(0, (Date.now() - ms) / 1000);
-  if (s < 60) return 'just now';
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  if (s < 604800) return `${Math.floor(s / 86400)}d ago`;
-  return new Date(ms).toLocaleDateString();
+  if (s < 60) return t('à l\'instant', 'just now');
+  if (s < 3600) return t(`il y a ${Math.floor(s / 60)} min`, `${Math.floor(s / 60)}m ago`);
+  if (s < 86400) return t(`il y a ${Math.floor(s / 3600)} h`, `${Math.floor(s / 3600)}h ago`);
+  if (s < 604800) return t(`il y a ${Math.floor(s / 86400)} j`, `${Math.floor(s / 86400)}d ago`);
+  return new Date(ms).toLocaleDateString(LOCALE ? [LOCALE] : []);
 }
 
 let searchResults = null;   // null = not searching; [] = no hits
@@ -110,15 +111,15 @@ function menu(s) {
     b.onclick = (e) => { e.stopPropagation(); fn(); };
     m.appendChild(b);
   };
-  act(s.pinned ? '★ Unpin' : '☆ Pin', 'Keep it at the top', () => send({ type: 'session_pin', id: s.id, pinned: !s.pinned }));
-  act('✎ Rename', 'Rename', () => {
-    const t = prompt('Conversation title (empty = automatic):', s.title);
-    if (t !== null) send({ type: 'session_rename', id: s.id, title: t });
+  act(s.pinned ? t('★ Désépingler', '★ Unpin') : t('☆ Épingler', '☆ Pin'), t('Garder en haut de la liste', 'Keep it at the top'), () => send({ type: 'session_pin', id: s.id, pinned: !s.pinned }));
+  act(t('✎ Renommer', '✎ Rename'), t('Renommer', 'Rename'), () => {
+    const name = prompt(t('Titre de la conversation (vide = automatique) :', 'Conversation title (empty = automatic):'), s.title);
+    if (name !== null) send({ type: 'session_rename', id: s.id, title: name });
   });
-  act('⧉ Duplicate', 'A copy to continue in another direction', () => send({ type: 'session_duplicate', id: s.id }));
-  act('⇩ Export', 'Save as Markdown in the workspace (Conversations/)', () => send({ type: 'session_export', id: s.id }));
-  act('🔗 Share link', 'A read-only link to this conversation', () => import('./hub.js').then((h) => h.shareConversation(s.id, s.title)));
-  act('↶ Changes', 'Files changed in this conversation, and undo', () => {
+  act(t('⧉ Dupliquer', '⧉ Duplicate'), t('Une copie pour partir dans une autre direction', 'A copy to continue in another direction'), () => send({ type: 'session_duplicate', id: s.id }));
+  act(t('⇩ Exporter', '⇩ Export'), t('Enregistrer en Markdown dans l\'espace de travail (Conversations/)', 'Save as Markdown in the workspace (Conversations/)'), () => send({ type: 'session_export', id: s.id }));
+  act(t('🔗 Lien de partage', '🔗 Share link'), t('Un lien en lecture seule vers cette conversation', 'A read-only link to this conversation'), () => import('./hub.js').then((h) => h.shareConversation(s.id, s.title)));
+  act(t('↶ Modifications', '↶ Changes'), t('Fichiers modifiés dans cette conversation, et annulation', 'Files changed in this conversation, and undo'), () => {
     closeSessions();
     import('./changes.js').then((c) => c.openChanges(s.id, s.title));
   });

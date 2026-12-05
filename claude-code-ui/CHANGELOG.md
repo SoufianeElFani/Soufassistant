@@ -1,5 +1,30 @@
 ## 1.9.1
-**The app opens fast again, however many conversations you keep.**
+**A manager's assistant: mails triaged in one paste, follow-ups that come back on their own, client files, a Monday briefing. The app also opens fast and shows each step in plain words.**
+
+**✉ Mail.** A new button in the message box (and the first card on the home screen). You paste a mail or a whole thread, choose *Analyser et répondre*, *Résumer seulement* or *Transférer* (to whom), and the reply language (the thread's, FR, EN or NL). You can add what you want to answer in a few words. Claude always answers in the same order: the action expected from you and by when, who waits for what, what to watch out for, a reply ready to send, and a forward message when asked. The message goes through the confidential check like any other.
+
+**Suivis (follow-ups).** A new *Travail* section at the top of the sidebar. When a mail, a meeting or a message contains an engagement, Claude records it without asking and says so in one line. Three kinds: *À faire* (you owe it), *J'attends* (someone owes it to you), *À encaisser* (money owed to you).
+- The panel sorts them into Overdue, Today, This week, Later and No date. Tick one to close it, or edit or add one by hand.
+- *Relancer* writes the reminder in the conversation the follow-up came from.
+- The sidebar badge counts what is overdue or due today, and the home screen lists it.
+- Every morning at 8:30, a notification goes out if anything is overdue or due today.
+- When you say something is done, paid or received, Claude closes it. Ask « où en est… » and it checks the list.
+- Names the vault knows are stored as pseudonyms, and the app shows the real names, as in the conversation.
+
+**Fiches clients.** One Markdown file per client or project, in `Confidentiel/Fiches`, in pseudonyms. When you mention a client, Claude reads its file first. In a confidential conversation, it adds a dated line to the Journal or restructures the file. Outside the shield, files are read-only, because the folder is synced to the Drive. In the panel, a file opens in the viewer, and *Préparer une réunion* writes the meeting brief from the file and its follow-ups.
+
+**Briefing du lundi.** One switch in the panel turns it on. Every Monday at 8:00, Claude reads your follow-ups and client files and writes the week: what is overdue, what falls due day by day, what you are waiting for, the amounts to collect, and three points for your N+1. The gist arrives as a notification, and the full text goes to `Confidentiel/Briefings`.
+
+**Readable steps.** Each step now says in plain words what it does (« Mesurer le temps de chargement des conversations », « Lire sessions.js ») instead of « Terminal » followed by the command. The command is still in the tooltip and in the opened step. A failed step shows why on the line below it (« Cannot find package… »), and the folded header says which step failed and why. The working indicator names the step in progress.
+
+**A more polished app.**
+- **Short titles.** After the first reply, each conversation gets a short title (« Module de brainstorm vocal ») in place of its first sentence cut off. The 40 most recent conversations are renamed in the background. A title you set by hand still wins.
+- **In French.** The conversation, the message box, the steps, « il y a 6 h », the conversation menu and the new panels follow the browser's language.
+- **24-hour times** in French.
+- The keyboard hint is gone from the message box on a phone.
+- **A tidier sidebar.** *Tâches* and *Équipe* are hidden while they are empty (the palette still opens them). The home screen now offers Mail, Meeting, Follow-ups, Presentation, Research and House.
+
+**Fast opening.**
 - Opening the app showed the last conversation only after several seconds. The server read every stored conversation in full just to list their titles: about 300 MB, 5 s here. Now it reads only the start of each file and remembers the titles, so the list takes 0.16 s the first time after a restart and about 10 ms after that.
 - The server also builds that list again after every reply. It used to freeze for those same 5 s each time, and now it does not.
 - The conversation on screen is no longer read again in full on each connect. The app keeps the parsed conversation and reads only what was added since. A 68 MB conversation took 1.3 s to load and now opens almost at once after the first time.

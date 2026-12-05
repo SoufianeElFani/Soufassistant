@@ -154,6 +154,7 @@ async function fireEntry(entry, { manual = false } = {}) {
   try {
     opts.mcpServers = { soufassistant: internalTools({
       targetDir: () => path.join(workspaceRoot(), 'Images'), workspaceRoot, key: () => `scheduled:${entry.id}`, chat: false,
+      manager: true, confidential: false, reveal: false,
     }).server };
   } catch (e) { log('WARN', `scheduled task tools unavailable: ${e.message}`); }
 

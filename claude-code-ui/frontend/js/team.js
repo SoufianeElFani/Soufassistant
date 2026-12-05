@@ -27,6 +27,8 @@ function relTime(ms) {
 function send(msg) { if (S.ws && S.isConnected) S.ws.send(JSON.stringify(msg)); }
 
 export function renderTeam() {
+  // An empty roster is not worth a place in the sidebar (the palette still opens it).
+  teamBtn.classList.toggle('hidden', !S.team.length && teamPanel.classList.contains('hidden'));
   teamListEl.innerHTML = '';
   if (!S.team.length) {
     const empty = document.createElement('div');

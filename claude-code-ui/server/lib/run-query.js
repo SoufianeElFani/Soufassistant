@@ -39,9 +39,11 @@ import { notify } from './notify.js';
 import * as autoContinue from './auto-continue.js';
 import { refreshPlanUsage } from './plan-usage.js';
 import { afterRun as reviewMemory } from './memory-review.js';
+import { afterReply as titleConversation } from './auto-titles.js';
 import { modeOptions, normalizeMode, coworkWriteGuard, rememberSessionMode, sessionModeMap, VOICE_PROMPT, researchPrompt, AUTONOMOUS_PROMPT } from './modes.js';
 import { workspaceRoot, activeProject, projectDir } from './workspace.js';
 import { internalTools } from './internal-tools.js';
+import { managerPrompt } from './manager.js';
 import { disabledOverrides, discoverSkills, invocationName } from './skills.js';
 import { getAgent, agentFor, setSessionAgent, agentPrompt, agentSkillOverrides, agentsMessage } from './agents.js';
 import { knowledgePrompt } from './knowledge.js';
@@ -274,6 +276,7 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
     voice ? VOICE_PROMPT : '',
     brainstorm === 'on' ? brainstormPrompt(bankExcerpt(brainstormDir({ confidential }))) : '',
     brainstorm === 'wrapup' ? wrapupPrompt({ date: localDate(), confidential }) : '',
+    voice || brainstorm ? '' : managerPrompt({ confidential: !!confidential }),
   ].filter(Boolean).join('\n\n');
   if (runResearch && runMode === 'chat') {
     // Chat has no file tools; research needs to write its report (fenced to the workspace).
@@ -298,6 +301,7 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
     key: () => run.key,
     onFrame: (f) => emit(run, { type: 'browser_frame', key: run.key, ...f, ts: Date.now() }),
     chat: runMode === 'chat',
+    manager: true, confidential: !!confidential, reveal: !confidential,
   });
   opts.mcpServers = { ...(opts.mcpServers || {}), soufassistant: internal.server };
   opts.allowedTools = [...(opts.allowedTools || []), ...internal.allowed];
@@ -790,6 +794,8 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
     }
     // Memory review (memory-review.js): every few turns, what this conversation
     // taught is saved for the next ones — never from a confidential one.
+    // A short title for the conversation list (auto-titles.js), once.
+    if (resultSeen && !failed && run.sessionId) titleConversation(run.sessionId);
     if (resultSeen && !failed && !aborted && !limitHit && runMode !== 'chat' && !autonomous) {
       reviewMemory({ sessionId: run.sessionId, turns: 1 + (run.queuedInputs || 0), confidential: run.confidential });
     }

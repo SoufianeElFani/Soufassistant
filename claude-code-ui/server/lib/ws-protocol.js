@@ -24,6 +24,9 @@ import * as notifier from './notify.js';
 import { taskState } from './tasks.js';
 import * as scheduler from './scheduler.js';
 import * as team from './team.js';
+import * as followups from './followups.js';
+import * as clientFiles from './client-files.js';
+import { findBriefing, BRIEFING_NAME, BRIEFING_CRON, BRIEFING_PROMPT } from './manager.js';
 import { planUsage, refreshPlanUsage } from './plan-usage.js';
 import * as workspace from './workspace.js';
 import * as skills from './skills.js';
@@ -66,6 +69,8 @@ function greet(ws) {
   send(ws, { type: 'tasks', tasks: taskState.tasks });
   send(ws, { type: 'scheduled_tasks', tasks: scheduler.list() });
   send(ws, { type: 'team_members', members: team.list() });
+  send(ws, followups.message());
+  send(ws, { type: 'client_files', files: clientFiles.list() });
 
   // Workspace (root, projects, sync status) and each conversation's last mode.
   send(ws, { type: 'workspace_state', state: workspace.workspaceState() });
@@ -479,6 +484,30 @@ const handlers = {
 
   delete_team_member(_ws, msg) {
     team.remove(msg.id);
+  },
+
+  // ── Suivis and fiches (followups.js, client-files.js) ──
+  followup_save(ws, msg) {
+    try {
+      const f = msg.item || {};
+      if (f.id) followups.update(f.id, f);
+      else followups.add(f, { sessionId: msg.sessionId || null, source: 'user' });
+    } catch (e) { send(ws, { type: 'followup_error', message: e.message }); }
+  },
+  followup_delete(_ws, msg) {
+    followups.remove(msg.id);
+  },
+  client_files(ws) {
+    send(ws, { type: 'client_files', files: clientFiles.list() });
+  },
+  /** The Monday briefing on or off: a scheduled task with a fixed name. */
+  briefing_set(ws, msg) {
+    try {
+      const existing = findBriefing(scheduler.list());
+      if (!msg.enabled) { if (existing) scheduler.remove(existing.id); return; }
+      scheduler.upsert({ id: existing?.id, name: BRIEFING_NAME, cron: existing?.cron || BRIEFING_CRON,
+        prompt: existing?.prompt || BRIEFING_PROMPT, enabled: true, deliver: msg.deliver ?? existing?.deliver ?? '' });
+    } catch (e) { send(ws, { type: 'followup_error', message: e.message }); }
   },
 };
 

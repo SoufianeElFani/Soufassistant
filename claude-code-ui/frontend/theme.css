@@ -180,6 +180,7 @@ kbd {
 :is(.layout-sidebar, .layout-drawer) .sidebar-recents { order: 0; }
 :is(.layout-sidebar, .layout-drawer) #sessions-btn { order: 1; }
 :is(.layout-sidebar, .layout-drawer) .sidebar-section-nav { order: 2; }
+:is(.layout-sidebar, .layout-drawer) :is(.sidebar-section-work, #followups-btn, #fiches-btn) { order: 2; }
 :is(.layout-sidebar, .layout-drawer) #settings-btn { order: 4; }
 :is(.layout-sidebar, .layout-drawer) .sidebar-usage { order: 8; }
 :is(.layout-sidebar, .layout-drawer) #perm-mode { order: 9; margin-top: 6px; width: 100%; max-width: none; font-family: var(--font-mono); font-size: 11.5px; }
@@ -372,6 +373,14 @@ kbd {
 .tool-call-result.result-error { color: var(--error-text); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* 1.9.1 — a step reads as a sentence: what it does, in the text font; a failed
+   one says why on the line below, without opening it */
+.tool-group-count { flex: none; }
+.tool-group-summary, .tool-call-summary { font-family: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, system-ui, sans-serif; font-size: 13.5px; color: var(--text-muted); letter-spacing: -0.005em; text-transform: none; }
+.tool-call-summary { color: var(--text); }
+.tool-group-header.has-error .tool-group-summary { color: var(--error-text); }
+.tool-call-why { margin: -2px 0 4px 44px; font-size: 12.5px; line-height: 1.4; color: var(--error-text); overflow-wrap: anywhere; }
+
 .artifact-card { border-radius: 12px; background: transparent; border: 1px solid var(--border); }
 .artifact-chip { border-radius: 8px; background: transparent; border-color: var(--border); font-family: var(--font-mono); font-size: 12px; }
 .artifact-chip:hover { border-color: var(--accent); color: var(--accent); }
@@ -540,3 +549,69 @@ kbd {
 .redact-bar { flex-wrap: wrap; justify-content: flex-end; }
 .redact-nav { min-width: 40px; }
 .hub-body > .scheduled-form-input, .hub-body > .scheduled-form-textarea { margin: 4px 14px; width: calc(100% - 28px); }
+
+/* ── 1.9.1 — Travail: Suivis, Fiches, Briefing, Mail ───────────────────── */
+.nav-item.hidden { display: none !important; }
+.nav-item { position: relative; }
+.nav-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--bg); background: var(--accent); }
+.nav-badge.late { background: var(--bad); }
+.nav-badge.hidden { display: none; }
+.layout-sidebar.sidebar-collapsed .nav-badge { position: absolute; top: 2px; right: 4px; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
+
+.work-panel { overflow: hidden; }
+.layout-sidebar .work-panel { width: 480px; }
+.work-panel .sessions-head { padding: 10px 12px; }
+.work-tabs { width: 100%; }
+.work-tabs .seg-btn { flex: 1; }
+.work-body { overflow-y: auto; flex: 1; padding: 8px 10px 16px; display: flex; flex-direction: column; gap: 2px; }
+.work-bar { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin: 2px 2px 8px; }
+.work-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.work-intro { color: var(--text-muted); font-size: 13px; line-height: 1.5; margin: 4px 4px 12px; }
+.work-empty { color: var(--text-faint); font-size: 13.5px; line-height: 1.5; padding: 18px 10px; text-align: center; }
+.work-group { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint); margin: 12px 6px 4px; background: none; border: 0; text-align: left; padding: 0; cursor: default; }
+.work-group-overdue { color: var(--bad); }
+.work-group-today { color: var(--accent); }
+.work-done-toggle { cursor: pointer; }
+.work-item { display: flex; align-items: flex-start; gap: 10px; padding: 9px 8px; border-radius: 10px; border: 1px solid transparent; }
+.work-item:hover { background: var(--hover); }
+.work-item.b-overdue { border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+.work-item.done .work-title { text-decoration: line-through; color: var(--text-faint); }
+.work-tick { flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 6px; border: 1.5px solid var(--border-strong); background: transparent; color: var(--accent); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.work-tick:hover { border-color: var(--accent); background: var(--accent-soft); }
+.work-main { flex: 1; min-width: 0; cursor: default; }
+.work-fiche .work-main { cursor: pointer; }
+.work-title { color: var(--text); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.work-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; font-size: 12px; color: var(--text-muted); }
+.work-kind { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-faint); }
+.work-kind.k-waiting { color: var(--warn); }
+.work-kind.k-money { color: var(--ok); }
+.work-client { color: var(--accent); }
+.work-amount { font-weight: 600; color: var(--text); }
+.b-overdue .work-due { color: var(--bad); font-weight: 600; }
+.b-today .work-due { color: var(--accent); font-weight: 600; }
+.work-note { margin-top: 4px; font-size: 12.5px; color: var(--text-muted); line-height: 1.4; }
+.work-actions { display: flex; gap: 4px; flex: none; align-items: center; opacity: .55; transition: opacity .15s; }
+.work-item:hover .work-actions, .work-item:focus-within .work-actions { opacity: 1; }
+.work-act { border: 1px solid var(--border); background: transparent; color: var(--text-muted); border-radius: 7px; font-size: 12px; padding: 4px 8px; cursor: pointer; white-space: nowrap; }
+.work-act.icon { padding: 4px 6px; display: grid; place-items: center; }
+.work-act:hover { color: var(--text); border-color: var(--border-strong); background: var(--hover); }
+.work-form { margin: 0 2px 10px; }
+.work-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.work-briefing { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 8px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; }
+.work-switch { border: 1px solid var(--border-strong); border-radius: 999px; padding: 5px 14px; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 12.5px; }
+.work-switch.on { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+@media (hover: none) { .work-actions { opacity: 1; } }
+
+.mail-card { width: min(640px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 10px; }
+.mail-card .seg { flex-wrap: wrap; }
+.mail-text { width: 100%; min-height: 180px; font-size: 13.5px; }
+.mail-card .scheduled-form-label.hidden { display: none; }
+
+.home-today { width: 100%; display: flex; flex-direction: column; gap: 2px; margin: -14px 0 18px; }
+.home-today.hidden { display: none; }
+.home-today-head, .home-today-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: transparent; border: 0; color: var(--text-muted); cursor: pointer; padding: 6px 2px; font-size: 14px; }
+.home-today-head { font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.home-today-head.late { color: var(--bad); }
+.home-today-item { color: var(--text); padding-left: 25px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.home-today-head:hover, .home-today-item:hover { color: var(--accent); }
+.work-bar .scheduled-new-btn { white-space: nowrap; flex: none; }

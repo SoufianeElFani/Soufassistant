@@ -8,6 +8,7 @@
  *   publish_app / list_published_apps apps.js
  *   search_conversations / read_conversation   past conversations (session-tools.js)
  *   send_whatsapp / send_whatsapp_file          a household member (whatsapp.js, when set up)
+ *   followup_* / client_file_*                  follow-ups and client fiches (manager.js; ctx.manager)
  *
  * `allowed` lists the ones that run without asking (they only read, or only
  * write a picture into the workspace); everything else goes through the run's
@@ -25,6 +26,7 @@ import { parseSession } from './sessions.js';
 import { isAliasLike, protectedRoots } from './vault.js';
 import { resolveInWorkspace, workspaceRoot } from './workspace.js';
 import * as wa from './whatsapp.js';
+import { managerTools, MANAGER_TOOLS } from './manager.js';
 
 const full = (name) => `mcp__${IMAGE_SERVER}__${name}`;
 
@@ -107,7 +109,8 @@ function whatsappTools() {
 
 /**
  * ctx: { targetDir, onSaved, workspaceRoot, key: () => conversation key,
- *        onFrame: ({url,title}) => void, chat: bool }
+ *        onFrame: ({url,title}) => void, chat: bool,
+ *        manager: bool (follow-ups and fiches), confidential: bool, reveal: bool }
  */
 export function internalTools(ctx) {
   const tools = [...imageTools(ctx)];
@@ -124,5 +127,9 @@ export function internalTools(ctx) {
   tools.push(...recallTools(ctx));
   allowed.push(full('search_conversations'), full('read_conversation'));
   if (wa.whatsappReady() && wa.contacts().length && !ctx.noWhatsapp) tools.push(...whatsappTools());
+  if (ctx.manager) {
+    tools.push(...managerTools(ctx));
+    allowed.push(...MANAGER_TOOLS.map(full));
+  }
   return { server: createSdkMcpServer({ name: IMAGE_SERVER, version: '1.0.0', tools }), allowed, names: tools.map((t) => t.name) };
 }

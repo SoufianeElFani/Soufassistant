@@ -252,7 +252,7 @@ export function parseSession(id) {
   return c.items.slice();
 }
 
-function titleOf(obj) {
+function promptOf(obj) {
   if (obj.type !== 'user' || obj.isMeta || obj.isSidechain || obj.isCompactSummary) return null;
   // A task-notification, a delivered subagent report, or any other
   // non-human origin was never typed by the user and must not become the
@@ -261,8 +261,19 @@ function titleOf(obj) {
   const c = obj.message?.content;
   const text = typeof c === 'string' ? c : Array.isArray(c) ? (c.find((b) => b.type === 'text')?.text || '') : '';
   if (isHarnessEcho(text) || parseTaskNotification(text)) return null;
-  const t = (text || '').replace(/\s+/g, ' ').trim();
+  return (text || '').trim() || null;
+}
+
+function titleOf(obj) {
+  const t = (promptOf(obj) || '').replace(/\s+/g, ' ').trim();
   return t ? (t.length > 80 ? t.slice(0, 80) + '…' : t) : null;
+}
+
+/** The first prompt the user typed in a conversation, whole (read from the head of the file). */
+export function firstPrompt(id) {
+  let text = null;
+  scanLines(sessionFile(id), 0, (obj) => !!(text = promptOf(obj)));
+  return text;
 }
 
 // id → { ino, title } once found (the first prompt never changes), or

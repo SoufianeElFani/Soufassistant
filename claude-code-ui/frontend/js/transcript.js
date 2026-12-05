@@ -11,6 +11,8 @@ import { addCopyButton, renderMarkdown } from './links.js';
 import { scrollBottom } from './scroll.js';
 import { renderUsage } from './usage-panel.js';
 import { artifactCard } from './artifacts.js';
+import { t, LOCALE } from './i18n.js';
+import { setThinkingStep } from './thinking.js';
 
 // ── Message rendering ──────────────────────────────────────────────────────
 
@@ -22,14 +24,14 @@ export const toolCallEls = new Map();
 
 export function fmtTime(ms) {
   const d = ms ? new Date(ms) : new Date();
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString(LOCALE ? [LOCALE] : [], { hour: '2-digit', minute: '2-digit' });
 }
 export function addTime(bubble, ts) {
-  const t = document.createElement('span');
-  t.className = 'msg-time';
-  t.textContent = fmtTime(ts);
-  t.title = (ts ? new Date(ts) : new Date()).toLocaleString();
-  bubble.appendChild(t);
+  const tm = document.createElement('span');
+  tm.className = 'msg-time';
+  tm.textContent = fmtTime(ts);
+  tm.title = (ts ? new Date(ts) : new Date()).toLocaleString(LOCALE ? [LOCALE] : []);
+  bubble.appendChild(tm);
 }
 
 export function appendUserBubble(text, ts, atts, { steer = false } = {}) {
@@ -41,7 +43,7 @@ export function appendUserBubble(text, ts, atts, { steer = false } = {}) {
     div.classList.add('bubble-steer');
     const tag = document.createElement('div');
     tag.className = 'bubble-steer-tag';
-    tag.textContent = 'Added while Claude was working';
+    tag.textContent = t('Ajouté pendant que Claude travaillait', 'Added while Claude was working');
     div.querySelector('.bubble-content').before(tag);
   }
   const content = div.querySelector('.bubble-content');
@@ -63,10 +65,10 @@ export function appendUserBubble(text, ts, atts, { steer = false } = {}) {
     content.appendChild(wrap);
   }
   if (text) {
-    const t = document.createElement('div');
-    t.textContent = text;
-    revealDom(t);   // a replayed (pseudonymised) message shows the real names
-    content.appendChild(t);
+    const tx = document.createElement('div');
+    tx.textContent = text;
+    revealDom(tx);   // a replayed (pseudonymised) message shows the real names
+    content.appendChild(tx);
   }
   addTime(div, ts);
   messagesEl.appendChild(div);
@@ -211,9 +213,15 @@ export function appendToolUse(id, name, input) {
   nameEl.textContent = toolLabel(name);
   nameEl.title = name;
 
+  // What the step does, in words (its description when it has one); the raw
+  // command stays in the tooltip and in the opened row.
   const summaryEl = document.createElement('span');
   summaryEl.className = 'tool-call-summary';
-  summaryEl.textContent = reveal(getInputSummary(name, input));
+  const desc = reveal(stepText(name, input));
+  summaryEl.textContent = desc;
+  const raw = reveal(getInputSummary(name, input));
+  if (raw && raw !== desc) summaryEl.title = raw;
+  el._desc = desc || toolLabel(name);
 
   const statusEl = document.createElement('span');
   statusEl.className = 'tool-call-status status-running';
@@ -237,8 +245,10 @@ export function appendToolUse(id, name, input) {
   st.running.add(el);
   const label = toolLabel(name);
   if (st.names[st.names.length - 1] !== label) st.names.push(label);
+  st.descs.push(el._desc);
   group.querySelector('.tool-group-body').appendChild(el);
   refreshToolGroup(group);
+  if (!S.suppressAutoScroll) setThinkingStep(el._desc);
 
   scrollBottom();
 
@@ -293,7 +303,7 @@ export function ensureToolGroup() {
   if (S.currentToolGroup) return S.currentToolGroup;
   const group = document.createElement('div');
   group.className = 'tool-group';
-  group._st = { count: 0, failed: 0, running: new Set(), names: [], touched: false };
+  group._st = { count: 0, failed: 0, running: new Set(), names: [], descs: [], fails: [], touched: false };
 
   const gh = document.createElement('div');
   gh.className = 'tool-group-header hidden';
@@ -321,14 +331,12 @@ export function ensureToolGroup() {
 // one entry — six Reads in a row reads "Read", not "Read · Read · Read · …".
 export function groupSummary(st) {
   const running = [...st.running].pop();
-  if (running) {
-    const name = (running.querySelector('.tool-call-name') || {}).textContent || '';
-    const arg = (running.querySelector('.tool-call-summary') || {}).textContent || '';
-    return arg ? `${name} ${arg}` : name;
-  }
-  return st.names.length > 6
-    ? `${st.names.slice(0, 6).join(' · ')} +${st.names.length - 6}`
-    : st.names.join(' · ');
+  if (running) return `${t('En cours : ', 'Running: ')}${running._desc || ''}`;
+  const fail = st.fails[st.fails.length - 1];
+  if (fail) return `${t('Échec : ', 'Failed: ')}${fail.desc}${fail.why ? ` — ${fail.why}` : ''}`;
+  // Consecutive repeats collapse to one entry ("Lire a.yaml" ×3 reads once).
+  const seen = st.descs.filter((d, i) => d && d !== st.descs[i - 1]);
+  return seen.length > 3 ? `${seen.slice(0, 3).join(' · ')} +${seen.length - 3}` : seen.join(' · ');
 }
 
 export function refreshToolGroup(group) {
@@ -341,8 +349,9 @@ export function refreshToolGroup(group) {
   if (st.count < 2) group.classList.remove('collapsed');
   else if (!st.touched) group.classList.add('collapsed');
 
-  gh.querySelector('.tool-group-count').textContent =
-    `${st.count} step${st.count !== 1 ? 's' : ''}${st.failed ? ` · ${st.failed} failed` : ''}`;
+  gh.querySelector('.tool-group-count').textContent = t(
+    `${st.count} étape${st.count !== 1 ? 's' : ''}${st.failed ? ` · ${st.failed} échec${st.failed !== 1 ? 's' : ''}` : ''}`,
+    `${st.count} step${st.count !== 1 ? 's' : ''}${st.failed ? ` · ${st.failed} failed` : ''}`);
   gh.querySelector('.tool-group-summary').textContent = groupSummary(st);
   gh.classList.toggle('has-error', st.failed > 0);
   group.classList.toggle('running', st.running.size > 0);
@@ -367,12 +376,24 @@ export function appendToolResult(id, output, isError, answered) {
   if (el) {
     const statusEl = el.querySelector('.tool-call-status');
     statusEl.className = 'tool-call-status ' + (isError ? 'status-error' : 'status-done');
+    // A failed step says why, right under its name, without opening it.
+    let why = '';
+    if (isError) {
+      why = reveal(failureReason(text));
+      if (why) {
+        const w = document.createElement('div');
+        w.className = 'tool-call-why';
+        w.textContent = why;
+        el.querySelector('.tool-call-header').after(w);
+      }
+      el.classList.add('failed');
+    }
 
     const body = el.querySelector('.tool-call-body');
     if (answered) {
       const label = document.createElement('div');
       label.className = 'tool-call-answer-label';
-      label.textContent = 'Answer';
+      label.textContent = t('Réponse', 'Answer');
       body.appendChild(label);
     }
     const resultEl = document.createElement('pre');
@@ -387,9 +408,10 @@ export function appendToolResult(id, output, isError, answered) {
     const st = group && group._st;
     if (st) {
       st.running.delete(el);
-      if (isError) st.failed++;
+      if (isError) { st.failed++; st.fails.push({ desc: el._desc, why }); }
       refreshToolGroup(group);
     }
+    setThinkingStep(null);
   } else {
     const div = document.createElement('div');
     div.className = 'tool-result' + (isError ? ' tool-result-error' : '');
@@ -400,6 +422,66 @@ export function appendToolResult(id, output, isError, answered) {
     messagesEl.appendChild(div);
     scrollBottom();
   }
+}
+
+const base = (p) => String(p || '').split('/').filter(Boolean).pop() || String(p || '');
+const clipTo = (s, n = 70) => (s && s.length > n ? s.slice(0, n) + '…' : s || '');
+
+/**
+ * What a step does, in words: a Bash call's own `description`, a subagent's
+ * task, else a short phrase built from the input ("Lire sessions.js"). Pure.
+ */
+export function stepText(name, input = {}) {
+  if (!input || typeof input !== 'object') input = {};
+  const n = String(name || '').replace(/^mcp__.+?__/, '');
+  const q = (s) => `« ${clipTo(s, 50)} »`;
+  switch (n) {
+    case 'Bash': return clipTo(input.description) || clipTo(input.command);
+    case 'BashOutput': return t('Lire la sortie d\'une commande en arrière-plan', 'Read a background command\'s output');
+    case 'KillShell': return t('Arrêter une commande en arrière-plan', 'Stop a background command');
+    case 'Read': return `${t('Lire', 'Read')} ${base(input.file_path || input.path)}`;
+    case 'Write': return `${t('Écrire', 'Write')} ${base(input.file_path)}`;
+    case 'Edit': case 'MultiEdit': case 'NotebookEdit': return `${t('Modifier', 'Edit')} ${base(input.file_path || input.notebook_path)}`;
+    case 'Glob': return `${t('Chercher des fichiers', 'Find files')} ${q(input.pattern)}`;
+    case 'Grep': return `${t('Chercher', 'Search for')} ${q(input.pattern)}${input.path ? ` ${t('dans', 'in')} ${base(input.path)}` : ''}`;
+    case 'WebFetch': { let h = input.url || ''; try { h = new URL(h).hostname; } catch { /* keep it */ } return `${t('Lire la page', 'Read the page')} ${h}`; }
+    case 'WebSearch': return `${t('Recherche web', 'Web search')} ${q(input.query)}`;
+    case 'Task': case 'Agent': return clipTo(input.description) || t('Sous-agent', 'Subagent');
+    case 'TodoWrite': return t(`Plan (${(input.todos || []).length} étapes)`, `Plan (${(input.todos || []).length} steps)`);
+    case 'Skill': return `${t('Suivre le skill', 'Follow the skill')} ${input.skill || input.name || ''}`.trim();
+    case 'AskUserQuestion': { const x = (input.questions || [])[0] || {}; return clipTo(x.question || x.header) || t('Question', 'Question'); }
+    case 'followup_add': return `${t('Ajouter un suivi : ', 'Add a follow-up: ')}${clipTo(input.title, 60)}`;
+    case 'followup_list': return t('Consulter les suivis', 'Check the follow-ups');
+    case 'followup_update': return input.status === 'done' ? t('Clôturer un suivi', 'Close a follow-up') : t('Mettre à jour un suivi', 'Update a follow-up');
+    case 'client_file_read': return input.name ? `${t('Lire la fiche', 'Read the file of')} ${input.name}` : t('Lister les fiches', 'List the client files');
+    case 'client_file_note': return `${t('Noter dans la fiche', 'Note in the file of')} ${input.name || ''}`;
+    case 'client_file_write': return `${t('Mettre à jour la fiche', 'Update the file of')} ${input.name || ''}`;
+    case 'search_conversations': return `${t('Chercher dans les conversations', 'Search past conversations')} ${q(input.query)}`;
+    case 'read_conversation': return t('Relire une conversation passée', 'Read a past conversation');
+    case 'generate_image': return t('Générer une image', 'Generate an image');
+    default: {
+      const g = getInputSummary(name, input);
+      return g ? `${toolLabel(name)} · ${g}` : toolLabel(name);
+    }
+  }
+}
+
+/**
+ * Why a step failed, in one line, from its output: the first line that reads
+ * like an error ("Cannot find package…", "Permission denied"), else the first
+ * meaningful line. Exit codes and tool wrappers are skipped. Pure.
+ */
+export function failureReason(output) {
+  const lines = String(output || '').replace(/<\/?tool_use_error>/g, '').split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !/^Exit code \d+$/i.test(l) && !/^at\s/.test(l) && !/^[\^~\s]+$/.test(l) && !/^node:internal/.test(l)
+      && !/^Node\.js v[\d.]+$/.test(l) && !/[;{}]\s*$/.test(l));   // stack frames, carets, code lines
+  if (!lines.length) return '';
+  if (/doesn't want to proceed|user denied|rejected/i.test(lines[0])) return t('refusé par toi', 'you declined it');
+  // An error's own message first ("Error [X]: Cannot find…", "fatal: …"), then any line that reads like one.
+  const strong = lines.find((l) => /^(\w*(Error|Exception)\b[^:]{0,60}:|error\b|erreur\b|fatal\b|E:\s)/i.test(l));
+  const weak = lines.find((l) => /not found|introuvable|no such|cannot|can't|unable|invalid|denied|refus|timed? ?out|permission|forbidden|unauthori[sz]ed|failed|échec/i.test(l));
+  return clipTo((strong || weak || lines[0]).replace(/^\w*(Error|Exception)(\s*\[[^\]]+\])?:\s*/, ''), 140);
 }
 
 // The one-line gist of a call, shown beside the tool name on the collapsed row.
@@ -438,8 +520,8 @@ export function appendResultLine({ success, turns }) {
   endToolGroup();
   const div = document.createElement('div');
   div.className = 'result-line';
-  const parts = [success ? 'Done' : 'Finished with errors'];
-  if (turns != null) parts.push(`${turns} turn${turns !== 1 ? 's' : ''}`);
+  const parts = [success ? t('Terminé', 'Done') : t('Terminé avec des erreurs', 'Finished with errors')];
+  if (turns != null) parts.push(t(`${turns} tour${turns !== 1 ? 's' : ''}`, `${turns} turn${turns !== 1 ? 's' : ''}`));
   div.textContent = parts.join(' · ');
   messagesEl.appendChild(div);
   scrollBottom();
@@ -450,7 +532,7 @@ export function appendCompactedDivider({ trigger, preTokens, postTokens }) {
   S.lastAssistantBubble = null;
   const div = document.createElement('div');
   div.className = 'compacted-divider';
-  let label = trigger === 'auto' ? 'Context auto-compacted' : 'Context compacted';
+  let label = trigger === 'auto' ? t('Contexte résumé automatiquement', 'Context auto-compacted') : t('Contexte résumé', 'Context compacted');
   if (preTokens && postTokens) label += ` — ${fmtTokens(preTokens)} → ${fmtTokens(postTokens)} tokens`;
   div.textContent = '⟳ ' + label;
   messagesEl.appendChild(div);
@@ -500,8 +582,8 @@ export function appendTaskNotice({ status, summary }) {
   // per-message timestamp — the pill itself is the "when", right where it
   // happened in the transcript.
   div.className = 'result-line task-notice';
-  const verb = status === 'failed' ? 'failed' : status === 'stopped' ? 'stopped' : 'finished';
-  div.textContent = `Background agent ${verb}: ${summary}`;
+  const verb = status === 'failed' ? t('a échoué', 'failed') : status === 'stopped' ? t('arrêté', 'stopped') : t('terminé', 'finished');
+  div.textContent = t(`Agent en arrière-plan ${verb} : ${summary}`, `Background agent ${verb}: ${summary}`);
   messagesEl.appendChild(div);
   scrollBottom();
 }
@@ -516,7 +598,7 @@ export function appendAgentReport({ from, text, ts }) {
   const details = document.createElement('details');
   details.className = 'agent-report';
   const summary = document.createElement('summary');
-  summary.textContent = `Report from ${from || 'background agent'}`;
+  summary.textContent = t(`Rapport de ${from || 'l\'agent en arrière-plan'}`, `Report from ${from || 'background agent'}`);
   addTime(summary, ts);
   // mkBubble('assistant'), not a bare div — the markdown typography (headings,
   // lists, code blocks) is scoped to .bubble-assistant .bubble-content in CSS.

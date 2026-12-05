@@ -77,6 +77,7 @@ export const NOTIFY_FILE = path.join(DATA_DIR, 'notify.json');
 export const TASKS_FILE = path.join(DATA_DIR, 'tasks.json');
 export const SCHEDULED_FILE = path.join(DATA_DIR, 'scheduled-tasks.json');
 export const TEAM_FILE = path.join(DATA_DIR, 'team.json');
+export const FOLLOWUPS_FILE = path.join(DATA_DIR, 'followups.json');
 
 /**
  * A scratch/output folder, separate from `/config` (the live Home Assistant

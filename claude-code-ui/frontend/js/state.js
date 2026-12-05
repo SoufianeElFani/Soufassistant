@@ -90,5 +90,8 @@ export const S = {
    *  independent of the transcript. The id of the entry open in the edit
    *  form, or null when the form is new/closed. */
   team: [],
+  /** Suivis and client fiches (work.js). */
+  followups: [],
+  clientFiles: [],
   teamEditingId: null,
 };

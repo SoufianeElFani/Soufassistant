@@ -70,6 +70,8 @@ loads the persisted state, and listens. Everything with behaviour lives in
 | `internal.js` | the loopback guard in front of `/internal/*` routes |
 | `whatsapp.js`, `whatsapp-relay.js`, `whatsapp-bridge.js`, `whatsapp-policy.js`, `whatsapp-web.js` | the assistant over WhatsApp: settings and Graph API, the Home Assistant relay, the conversations, the per-profile tool policy, the linked-device sidecar (see **WhatsApp** below) |
 | `memory-review.js` | every few turns, a forked unattended pass saves what a conversation taught into the auto-memory |
+| `followups.js`, `client-files.js`, `manager.js` | the manager's toolkit: Suivis (engagements, daily reminder), Fiches clients (Markdown per client in `Confidentiel/Fiches`), the `followup_*` / `client_file_*` tools, the ✉ Mail rules and the Monday briefing preset (see "Manager toolkit" below) |
+| `auto-titles.js` | short conversation titles from a throwaway Haiku call after the first reply, plus a background pass over the 40 most recent |
 
 Rules that keep it readable: **no top-level side effects** beyond pure
 constants (the composition root does the starting); anything genuinely shared
@@ -1378,6 +1380,32 @@ The server writes it, not Claude, so this works in Chat/Cowork and with no permi
 Everything after `<!-- banque -->` is appended to the bank under a dated heading that links the note.
 Then `brainstorm_saved` → a toast with Open. Under the shield the folder is `Confidentiel/Brainstorms`.
 The env var `BRAINSTORM_DIR` overrides the folder (tests).
+
+## Manager toolkit (1.9.1)
+
+The jobs a manager uses the app for most (triage a mail, keep track of who owes what, know a client before a meeting, plan the week) have their own path rather than a fresh prompt each time.
+
+- **✉ Mail (`frontend/js/mail.js`).** A composer button opens a dialog. You paste a thread and pick what to do (reply / summary / forward to X), the reply language and an optional "what I want to answer". `mailPrompt()` builds a message that starts with `✉ Mail à traiter — …` and fills the composer, then `inputForm.requestSubmit()` sends it. The confidential pre-send check therefore runs on it as usual. The answer format lives in `managerPrompt()` (manager.js), which is appended to every non-voice run's system prompt, so the UI only marks the message.
+- **Suivis (`server/lib/followups.js`, `frontend/js/work.js`).** `/data/followups.json` holds `{ items, lastReminder }`.
+  - An item has `{ id(8 hex), kind: todo|waiting|money, title, who, client, due: YYYY-MM-DD|null, amount, note, status: open|done, doneAt, sessionId, source: claude|user }`.
+  - Text goes through `vault.mask(…, { learn: false })`: names the vault knows become pseudonyms, and nothing new is learnt. The UI reveals with the vault map, like the transcript.
+  - An open item with the same kind and the same title is a duplicate and is not added again. Closed items older than 90 days are dropped.
+  - `bucket()` (overdue / today / week ≤ 7 d / later / undated) exists on both sides, with the same rule.
+  - `remind()` ticks every minute and sends one `notify('followup', …)` a day after 08:30 when something is overdue or due today. The notification carries only the pseudonymised title.
+  - WebSocket: `followups` (greeting + every change), `followup_added` (a toast), `followup_save {item, sessionId?}`, `followup_delete {id}`, `followup_error`.
+- **Fiches (`server/lib/client-files.js`).** `<workspace>/Confidentiel/Fiches/<name>.md`, synced to the Drive, so pseudonyms only.
+  - `fileName()` refuses a name the vault would mask and strips path characters and `..`.
+  - `note()` adds `- <date> — <fact>` under `## Journal`, newest first, creating the file from `template()` if needed. `replace()` rewrites the file whole. Both mask before writing and broadcast `client_files`.
+  - The tools refuse to write unless the run is confidential (`ctx.confidential`). Reading is always allowed.
+- **Tools (`manager.js managerTools`).** These are in-process MCP tools on the `soufassistant` server: `followup_add`, `followup_list`, `followup_update`, `client_file_read`, `client_file_note`, `client_file_write`. They are added when `internalTools({ manager: true })`, which run-query and the scheduler pass and WhatsApp does not.
+  - All are in `allowed`, so they run without a prompt. The user sees each one as a toast or a badge.
+  - `reveal: !confidential` shows real names in the tool output of an unshielded, watched chat. Scheduled and confidential runs keep the pseudonyms.
+  - `sessionId` comes from `ctx.key()`, read at call time. A draft key or a `scheduled:` / `whatsapp:` key stores null.
+- **Briefing du lundi.** A scheduled task named `BRIEFING_NAME` with `BRIEFING_CRON` (`0 8 * * 1`) and `BRIEFING_PROMPT`. `briefing_set {enabled}` creates or removes it by name, and *Le préparer maintenant* is `run_scheduled_now`.
+- **Readable steps (`transcript.js`).** `stepText(name, input)` is the phrase shown on a row: a Bash call's `description`, a subagent's task, or words built from the input. The raw `getInputSummary()` goes to the tooltip. `failureReason(output)` picks an error's own message and skips exit codes, stack frames, carets and code lines. It is shown as `.tool-call-why` and in the folded header (`Échec : <step> — <why>`). `thinking.js setThinkingStep()` names the running step. The manager prompt asks for French `description`s.
+- **Language (`frontend/js/i18n.js`).** `t(fr, en)` follows `navigator.language`. The browser tests run in English, so assertions keep English strings. `LOCALE` gives 24-hour times in French.
+- **Sidebar.** `work.js` adds the *Travail* heading with *Suivis* (badge: overdue + today, red when overdue) and *Fiches clients*. The section is placed with flex `order: 2` before *Outils*. `.nav-item.hidden` really hides: *Tâches* while empty, and *Équipe* while the roster is empty.
+- Tests: `unit/manager.test.mjs`, `integration/followups.test.mjs`, `browser/work.test.mjs`.
 
 ## Memory review and recall
 

@@ -8,13 +8,16 @@
  * the switch. Cowork also needs a project — a top-level folder of the
  * workspace — picked in the selector next to the switch.
  */
+import { t } from './i18n.js';
 import { S } from './state.js';
 import { modeSwitch, coworkProjectSel, promptInput, composerModeSel, composerProjectSel } from './dom.js';
 
+// The keyboard hint only where there is a keyboard.
+const KEYS = window.matchMedia?.('(pointer: coarse)').matches ? '' : t(' (Ctrl+Entrée pour envoyer)', ' (Ctrl+Enter to send)');
 const PLACEHOLDERS = {
-  chat: 'Chat with Claude… (Ctrl+Enter to send)',
-  code: 'Ask Claude… (Ctrl+Enter to send)',
-  cowork: 'Build something in this project… (Ctrl+Enter to send)',
+  chat: t('Discuter avec Claude…', 'Chat with Claude…') + KEYS,
+  code: t('Demande à Claude…', 'Ask Claude…') + KEYS,
+  cowork: t('Construis quelque chose dans ce projet…', 'Build something in this project…') + KEYS,
 };
 const MODES = ['chat', 'code', 'cowork'];
 

@@ -41,6 +41,8 @@
  *   panels.js       the header panels as one family: one at a time, Esc, closed by the viewer
  *   roles.js        the roles (hats) a prompt is written in, and their panel
  *   voice.js        dictation and the spoken conversation (Web Speech API)
+ *   work.js         Suivis, Fiches clients and the Monday briefing (1.9.1)
+ *   mail.js         the composer's ✉ Mail button: paste a thread, get the triage
  */
 import { promptInput } from './js/dom.js';
 import { connect } from './js/connection.js';
@@ -73,6 +75,8 @@ import './js/changes.js';
 import './js/toolbox.js';
 import './js/hub.js';
 import './js/shell.js';
+import './js/work.js';
+import './js/mail.js';
 
 // Before anything renders: everything below is laid out inside the frame this
 // sizes, and getting it wrong puts the composer below the fold on a phone.

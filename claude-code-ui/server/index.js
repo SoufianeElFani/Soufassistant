@@ -29,6 +29,7 @@
  *   workspace.js      the /data/workspace scratch folder Claude writes files to
  *   scheduler.js      persisted cron-like prompts, ticked and fired unattended
  *   team.js            the Team panel's state, fed by the UI and the team-notes CLI
+ *   followups.js       the Suivis panel: engagements recorded by Claude and the user, daily reminder
  *   internal.js       the loopback guard in front of /internal/* routes
  *   whatsapp*.js      the assistant over WhatsApp (settings, relay, conversations, policy)
  *   memory-review.js  saving what a conversation taught, every few turns
@@ -62,6 +63,8 @@ import { requireLoopback } from './lib/internal.js';
 import * as tasks from './lib/tasks.js';
 import * as scheduler from './lib/scheduler.js';
 import * as team from './lib/team.js';
+import * as followups from './lib/followups.js';
+import * as autoTitles from './lib/auto-titles.js';
 import { refreshHaLinks } from './lib/ha-links.js';
 import { registerDiagRoutes } from './lib/diag.js';
 import { transcribe, sttAvailable } from './lib/stt.js';
@@ -328,6 +331,7 @@ notifier.load();
 tasks.load();
 scheduler.load();
 team.load();
+followups.load();
 loadWhatsApp();
 memoryReview.load();
 cleanupUploads();          // drop attachments older than a week
@@ -335,6 +339,9 @@ refreshHaLinks();          // populate entity/automation link targets
 planUsage.startPolling();  // plan limits for the Usage panel while a tab is open
 autoContinue.rearmOnBoot();
 scheduler.start();
+followups.start();
+// Name the recent conversations still titled by their first message, once things have settled.
+setTimeout(() => autoTitles.backfill(), 30000).unref?.();
 startHub();
 
 server.listen(PORT, '0.0.0.0', () => {

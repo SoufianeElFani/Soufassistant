@@ -25,9 +25,11 @@ import { switchTo, relTime } from './sessions.js';
 import { setMode } from './modes.js';
 import { setResearch, setAutonomous, openToolbox } from './toolbox.js';
 import { icon, setIcon, LOGO } from './icons.js';
+import { counts, openWork, draftPrompt, bucket, localDate } from './work.js';
+import { openMail } from './mail.js';
+import { reveal } from './confidential.js';
 
-const FR = /^fr/i.test(navigator.language || '');
-const t = (fr, en) => (FR ? fr : en);
+import { t } from './i18n.js';
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -257,7 +259,7 @@ setIcon(roles, 'user', 19);
 setIcon(mic, 'mic', 19);
 setIcon(talk, 'phone', 19);
 tools.title = t('Options : agent, recherche approfondie, autonomie, projet', 'Options: agent, deep research, autonomous, project');
-for (const b of [attach, tools, roles, $('conf-btn')].filter(Boolean)) left.appendChild(b);
+for (const b of [attach, tools, roles, $('conf-btn'), $('mail-btn')].filter(Boolean)) left.appendChild(b);
 for (const id of ['composer-mode', 'composer-project']) { const n = $(id); if (n) left.appendChild(n); }
 
 const modePill = el('button', 'mode-pill');
@@ -348,12 +350,12 @@ const greeting = () => {
   return `${g}${name ? `, ${name}` : ''}.`;
 };
 const SUGGESTIONS = [
-  { icon: 'target', tag: t('Recherche', 'Research'), title: t('Recherche approfondie', 'Deep research'), text: t('Fais une recherche approfondie sur ', 'Do deep research on '), research: true },
+  { icon: 'mail', tag: t('Mail', 'Mail'), title: t('Traiter un mail', 'Handle a mail'), run: () => openMail() },
+  { icon: 'users', tag: t('Réunion', 'Meeting'), title: t('Préparer une réunion', 'Prepare a meeting'), text: t('Prépare ma réunion avec ', 'Prepare my meeting with ') },
+  { icon: 'tasks', tag: t('Suivis', 'Follow-ups'), title: t('Mes suivis', 'My follow-ups'), run: () => openWork('followups') },
   { icon: 'slides', tag: t('Créer', 'Create'), title: t('Une présentation', 'A presentation'), text: t('Prépare une présentation de 8 slides sur ', 'Make an 8-slide presentation about ') },
+  { icon: 'target', tag: t('Recherche', 'Research'), title: t('Recherche approfondie', 'Deep research'), text: t('Fais une recherche approfondie sur ', 'Do deep research on '), research: true },
   { icon: 'house', tag: t('Maison', 'Home'), title: t('Le point sur la maison', 'House check'), text: t('Fais le point sur la maison : énergie du jour, chauffage, alertes et appareils hors ligne.', 'Give me a house check: today\'s energy, heating, alerts and offline devices.'), mode: 'code' },
-  { icon: 'mail', tag: t('E-mail', 'E-mail'), title: t('Mes e-mails du jour', 'Today\'s e-mail'), text: t('Résume mes e-mails non lus importants et prépare des brouillons de réponse.', 'Summarise my important unread e-mail and draft replies.') },
-  { icon: 'bolt', tag: t('Autonome', 'Autonomous'), title: t('Une tâche en autonomie', 'An autonomous task'), text: t('En autonomie, ', 'On your own, '), autonomous: true },
-  { icon: 'globe', tag: 'Web', title: t('Utiliser un site', 'Use a website'), text: t('Va sur le site ', 'Go to the site ') },
 ];
 function renderHome() {
   home.innerHTML = '';
@@ -367,6 +369,7 @@ function renderHome() {
     c.type = 'button';
     c.innerHTML = `<span class="home-card-top"><span class="home-card-num">#${i + 1} ${s.tag}</span>${icon(s.icon, 18)}</span><span class="home-card-title">${s.title}</span>`;
     c.onclick = () => {
+      if (s.run) { s.run(); return; }
       if (s.mode && s.mode !== S.mode) setMode(s.mode);
       if (s.research) setResearch(true);
       if (s.autonomous) setAutonomous(true);
@@ -379,8 +382,38 @@ function renderHome() {
   });
   const hint = el('p', 'home-hint');
   hint.innerHTML = `<kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd> ${t('tout retrouver', 'reach anything')} <span>·</span> ${icon('sliders', 13)} ${t('agents, recherche, autonomie', 'agents, research, autonomy')}`;
-  home.append(mark, h, sub, grid, hint);
+  home.append(mark, h, sub, todayStrip(), grid, hint);
 }
+
+/** What is due: overdue and today's follow-ups, one line each, above the cards. */
+function todayStrip() {
+  const box = el('div', 'home-today');
+  const c = counts();
+  if (!c.open) { box.classList.add('hidden'); return box; }
+  const today = localDate();
+  const head = el('button', 'home-today-head');
+  head.type = 'button';
+  const bits = [];
+  if (c.overdue) bits.push(t(`${c.overdue} en retard`, `${c.overdue} overdue`));
+  if (c.today) bits.push(t(`${c.today} aujourd'hui`, `${c.today} today`));
+  if (c.week) bits.push(t(`${c.week} cette semaine`, `${c.week} this week`));
+  if (!bits.length) bits.push(t(`${c.open} ouverts`, `${c.open} open`));
+  head.innerHTML = `${icon('tasks', 15)}<span>${t('Suivis', 'Follow-ups')} · ${bits.join(' · ')}</span>${icon('chevron', 13)}`;
+  head.classList.toggle('late', c.overdue > 0);
+  head.onclick = () => openWork('followups');
+  box.appendChild(head);
+  const urgent = (S.followups || []).filter((x) => x.status === 'open' && ['overdue', 'today'].includes(bucket(x, today)))
+    .sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3);
+  for (const x of urgent) {
+    const r = el('button', 'home-today-item');
+    r.type = 'button';
+    r.textContent = `${bucket(x, today) === 'overdue' ? '⚠ ' : ''}${reveal(x.title)}${x.who ? ` — ${reveal(x.who)}` : ''}`;
+    r.onclick = () => openWork('followups');
+    box.appendChild(r);
+  }
+  return box;
+}
+document.addEventListener('followups-changed', () => { if (!home.classList.contains('hidden')) renderHome(); });
 function syncHome() {
   const empty = !messagesEl.children.length;
   const loginShown = !$('login-screen')?.classList.contains('hidden');
@@ -413,6 +446,10 @@ const G = { act: t('Actions', 'Actions'), mode: 'Mode', panel: t('Panneaux', 'Pa
 function actions() {
   const a = [
     { g: G.act, icon: 'compose', label: t('Nouvelle conversation', 'New chat'), run: click('new-session-btn'), kw: 'new nouveau' },
+    { g: G.act, icon: 'mail', label: t('Traiter un mail', 'Handle a mail'), run: () => openMail(), kw: 'mail email courriel triage' },
+    { g: G.act, icon: 'tasks', label: t('Suivis', 'Follow-ups'), run: () => openWork('followups'), kw: 'suivis follow relance engagements' },
+    { g: G.act, icon: 'file', label: t('Fiches clients', 'Client files'), run: () => openWork('fiches'), kw: 'fiches clients projets crm' },
+    { g: G.act, icon: 'calendar', label: t('Briefing du lundi', 'Monday briefing'), run: () => openWork('briefing'), kw: 'briefing lundi semaine' },
     { g: G.act, icon: 'target', label: t('Recherche approfondie (prochain message)', 'Deep research (next message)'), run: () => { setResearch(true); promptInput.focus(); }, kw: 'research deep recherche' },
     { g: G.act, icon: 'bolt', label: t('Tâche autonome (prochain message)', 'Autonomous task (next message)'), run: () => { setAutonomous(true); promptInput.focus(); }, kw: 'autonomous manus autonome' },
     { g: G.act, icon: 'bot', label: t('Choisir un agent…', 'Pick an agent…'), run: () => openToolbox(), kw: 'agent gpt' },

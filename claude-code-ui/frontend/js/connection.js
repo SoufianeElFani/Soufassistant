@@ -32,6 +32,7 @@ import { applyVaultMap, applyNotice, applyVaultStatus, applyVaultLocked, shieldF
 import { applyBrowserFrame, skillSuggestionCard } from './artifacts.js';
 import { renderScheduled, showScheduledError } from './scheduled.js';
 import { renderTeam } from './team.js';
+import { applyFollowups, applyClientFiles, followupAdded, followupError, scheduledChanged } from './work.js';
 import { renderUsage } from './usage-panel.js';
 
 // ── WebSocket ─────────────────────────────────────────────────────────────
@@ -351,6 +352,20 @@ export function handleServerMessage(msg) {
     case 'scheduled_tasks':
       S.scheduled = Array.isArray(msg.tasks) ? msg.tasks : [];
       renderScheduled();
+      scheduledChanged();
+      break;
+
+    case 'followups':
+      applyFollowups(msg.items);
+      break;
+    case 'followup_added':
+      if (msg.item) followupAdded(msg.item);
+      break;
+    case 'followup_error':
+      followupError(msg.message);
+      break;
+    case 'client_files':
+      applyClientFiles(msg.files);
       break;
 
     case 'scheduled_error':
