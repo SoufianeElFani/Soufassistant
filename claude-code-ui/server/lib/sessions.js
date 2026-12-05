@@ -6,7 +6,7 @@
  * writes, so a session started here can be picked up there and vice versa. The
  * only thing this app keeps of its own is a pointer to the active session.
  */
-import { existsSync, readFileSync, writeFileSync, readdirSync, statSync, unlinkSync } from 'fs';
+import { existsSync, readFileSync, writeFileSync, readdirSync, statSync, unlinkSync, openSync, readSync, closeSync } from 'fs';
 import { writeFileAtomic } from './atomic.js';
 import path from 'path';
 import { STORE_DIR, ACTIVE_FILE } from './config.js';
@@ -179,37 +179,107 @@ export function lineToItems(line, toolNames = new Map()) {
   return items;
 }
 
+// ── Reading transcripts without reading them whole ──────────────────────────
+// A transcript only grows (the CLI appends), and it can reach tens of MB once
+// screenshots and long tool outputs pile up. Reading every one in full on each
+// connect is what made opening the app slow (5 s for ~300 MB here), so:
+// titles read just the head of a file and are remembered, and parsed
+// transcripts are cached and topped up with only the bytes appended since.
+
+const CHUNK = 256 * 1024;
+
+/**
+ * Call `onLine(obj)` for each complete JSONL line from byte `start`, stopping
+ * early when it returns true. Returns the byte offset just past the last
+ * complete line read (a half-written last line is left for next time).
+ */
+function scanLines(file, start, onLine) {
+  let fd;
+  try { fd = openSync(file, 'r'); } catch { return start; }
+  let pos = start;          // file position of the next read
+  let done = start;         // end of the last complete line consumed
+  let carry = null;         // bytes of a line split across reads
+  const buf = Buffer.allocUnsafe(CHUNK);
+  try {
+    for (;;) {
+      const n = readSync(fd, buf, 0, CHUNK, pos);
+      if (n <= 0) break;
+      pos += n;
+      let chunk = buf.subarray(0, n);
+      if (carry) { chunk = Buffer.concat([carry, chunk]); carry = null; }
+      let from = 0;
+      for (let nl = chunk.indexOf(10, from); nl !== -1; nl = chunk.indexOf(10, from)) {
+        const line = chunk.toString('utf8', from, nl);
+        done += nl - from + 1;
+        from = nl + 1;
+        if (!line.trim()) continue;
+        let obj; try { obj = JSON.parse(line); } catch { continue; }
+        if (onLine(obj)) return done;
+      }
+      if (from < chunk.length) carry = Buffer.from(chunk.subarray(from));
+    }
+  } finally { closeSync(fd); }
+  return done;
+}
+
+/** First bytes of a file: tells a rewritten transcript from a grown one. */
+function head(file) {
+  let fd;
+  try {
+    fd = openSync(file, 'r');
+    const b = Buffer.alloc(128);
+    return b.subarray(0, readSync(fd, b, 0, 128, 0)).toString('latin1');
+  } catch { return ''; }
+  finally { if (fd !== undefined) closeSync(fd); }
+}
+
+const parsed = new Map();   // id → { ino, head, offset, items, toolNames }
+const PARSED_MAX = 4;
+
 export function parseSession(id) {
   const file = sessionFile(id);
   if (!id || !existsSync(file)) return [];
-  const items = [];
-  const toolNames = new Map();
-  for (const ln of readFileSync(file, 'utf8').split('\n')) {
-    if (!ln.trim()) continue;
-    let obj; try { obj = JSON.parse(ln); } catch { continue; }
-    items.push(...lineToItems(obj, toolNames));
+  let st; try { st = statSync(file); } catch { return []; }
+  let c = parsed.get(id);
+  if (c && (c.ino !== st.ino || st.size < c.offset || c.head !== head(file))) c = null;
+  if (!c) c = { ino: st.ino, head: head(file), offset: 0, items: [], toolNames: new Map() };
+  if (st.size > c.offset) {
+    c.offset = scanLines(file, c.offset, (obj) => { c.items.push(...lineToItems(obj, c.toolNames)); });
   }
-  return items;
+  parsed.delete(id);                     // most recently used goes last
+  parsed.set(id, c);
+  while (parsed.size > PARSED_MAX) parsed.delete(parsed.keys().next().value);
+  return c.items.slice();
 }
 
+function titleOf(obj) {
+  if (obj.type !== 'user' || obj.isMeta || obj.isSidechain || obj.isCompactSummary) return null;
+  // A task-notification, a delivered subagent report, or any other
+  // non-human origin was never typed by the user and must not become the
+  // title — same rule as lineToItems().
+  if (NON_HUMAN_ORIGIN_KINDS.has(obj.origin?.kind)) return null;
+  const c = obj.message?.content;
+  const text = typeof c === 'string' ? c : Array.isArray(c) ? (c.find((b) => b.type === 'text')?.text || '') : '';
+  if (isHarnessEcho(text) || parseTaskNotification(text)) return null;
+  const t = (text || '').replace(/\s+/g, ' ').trim();
+  return t ? (t.length > 80 ? t.slice(0, 80) + '…' : t) : null;
+}
+
+// id → { ino, title } once found (the first prompt never changes), or
+// { ino, title: null, offset } for a file with no prompt yet, so the next look
+// starts where this one stopped.
+const titles = new Map();
+
 export function sessionTitle(id) {
-  try {
-    for (const ln of readFileSync(sessionFile(id), 'utf8').split('\n')) {
-      if (!ln.trim()) continue;
-      let obj; try { obj = JSON.parse(ln); } catch { continue; }
-      if (obj.type !== 'user' || obj.isMeta || obj.isSidechain || obj.isCompactSummary) continue;
-      // A task-notification, a delivered subagent report, or any other
-      // non-human origin was never typed by the user and must not become the
-      // title — same rule as lineToItems().
-      if (NON_HUMAN_ORIGIN_KINDS.has(obj.origin?.kind)) continue;
-      const c = obj.message?.content;
-      const text = typeof c === 'string' ? c : Array.isArray(c) ? (c.find((b) => b.type === 'text')?.text || '') : '';
-      if (isHarnessEcho(text) || parseTaskNotification(text)) continue;
-      const t = (text || '').replace(/\s+/g, ' ').trim();
-      if (t) return t.length > 80 ? t.slice(0, 80) + '…' : t;
-    }
-  } catch {}
-  return null;
+  const file = sessionFile(id);
+  let st; try { st = statSync(file); } catch { titles.delete(id); return null; }
+  let c = titles.get(id);
+  if (c && (c.ino !== st.ino || (c.title === null && st.size < c.offset))) c = null;
+  if (c?.title) return c.title;
+  let title = null;
+  const offset = scanLines(file, c?.offset || 0, (obj) => !!(title = titleOf(obj)));
+  titles.set(id, { ino: st.ino, title, offset });
+  return title;
 }
 
 export function listSessions() {
@@ -227,6 +297,8 @@ export function listSessions() {
 }
 
 export function deleteSession(id) {
+  parsed.delete(id);
+  titles.delete(id);
   try { unlinkSync(sessionFile(id)); return true; }
   catch (e) { console.warn('Could not delete session:', e.message); return false; }
 }

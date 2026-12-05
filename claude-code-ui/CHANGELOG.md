@@ -1,3 +1,9 @@
+## 1.9.1
+**The app opens fast again, however many conversations you keep.**
+- Opening the app showed the last conversation only after several seconds. The server read every stored conversation in full just to list their titles: about 300 MB, 5 s here. Now it reads only the start of each file and remembers the titles, so the list takes 0.16 s the first time after a restart and about 10 ms after that.
+- The server also builds that list again after every reply. It used to freeze for those same 5 s each time, and now it does not.
+- The conversation on screen is no longer read again in full on each connect. The app keeps the parsed conversation and reads only what was added since. A 68 MB conversation took 1.3 s to load and now opens almost at once after the first time.
+
 ## 1.9.0
 **Brainstorm out loud: a call where Claude challenges your ideas, then writes the summary.**
 - **Call | Brainstorm** at the top of the call screen (remembered). Same rhythm as a call: you talk, Claude answers when you pause. But Claude is a sparring partner, not an assistant. In two to four sentences it says your idea back so you know it came across, adds one thing (an angle, a risk, the smallest test, a link with an earlier idea) and ends with one question that pushes further. It is frank rather than flattering, and it starts no work during the call.
