@@ -1,3 +1,7 @@
+## 1.10.1
+**The side menu scrolls on a phone.**
+- Since the *Travail* entries were added, the menu was taller than a phone screen, and its bottom (Réglages, plan usage) was cut off. It now scrolls, on a phone and on a short laptop screen. The recent conversations shrink first and keep their own scroll.
+
 ## 1.10.0
 **From a chat tool to an assistant: you delegate, it works on its own, and it comes back to you only to validate or decide.**
 

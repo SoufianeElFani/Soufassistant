@@ -744,3 +744,10 @@ body.simple-mode .tool-call-body .copy-btn + .tool-call-result, body.simple-mode
   .home-title { font-size: clamp(36px, 11vw, 48px); }
   .home-sub { margin: 4px 0 14px; }
 }
+
+/* 1.10.1: with the Travail entries the menu is taller than a phone screen (and a
+   short laptop one): it scrolls instead of cutting Réglages and the usage off.
+   Recents keep their own scroll and shrink first. */
+:is(.layout-sidebar, .layout-drawer) .header-right { overflow-y: auto; overscroll-behavior: contain; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+:is(.layout-sidebar, .layout-drawer) .sidebar-recents { flex: 1 1 auto; min-height: 96px; }
+.layout-drawer .sidebar-recents { flex: 0 1 auto; max-height: 32vh; }
