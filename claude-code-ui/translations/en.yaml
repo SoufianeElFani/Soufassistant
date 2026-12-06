@@ -7,8 +7,10 @@ configuration:
   default_permission_mode:
     name: Default permission mode
     description: >-
-      How tool use is approved in new chats (Ask, Plan, Auto, Accept edits, or
-      Bypass). You can still change it per-chat.
+      How tool use is approved in new chats. Trust (default) lets reading and
+      workspace edits go ahead and asks before anything that sends, publishes,
+      deletes or acts on the house; Ask, Plan, Auto, Accept edits and Bypass are
+      also available. You can still change it per-chat.
   ha_smart_context:
     name: Home Assistant smart context
     description: >-

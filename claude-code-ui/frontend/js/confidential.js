@@ -109,6 +109,10 @@ function render() {
   if (on && status.locked) btn.title = 'Confidentiel : coffre verrouillé — la phrase de passe sera demandée à l\'envoi';
   btn.classList.toggle('locked', on && status.locked);
   btn.setAttribute('aria-label', btn.title);
+  // 1.10: a pill that says which mode the message is in, not just an icon.
+  let label = btn.querySelector('.conf-label');
+  if (!label) { label = document.createElement('span'); label.className = 'conf-label'; btn.appendChild(label); }
+  label.textContent = on ? 'Confidentiel' : 'Ouvert';
   document.body.classList.toggle('conf-on', on);
 }
 btn.onclick = (e) => {

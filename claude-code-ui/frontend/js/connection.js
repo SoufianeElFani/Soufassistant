@@ -367,6 +367,28 @@ export function handleServerMessage(msg) {
     case 'client_files':
       applyClientFiles(msg.files);
       break;
+    case 'meetings':
+      S.meetings = msg;
+      document.dispatchEvent(new CustomEvent('meetings-changed'));
+      break;
+    case 'memoirs':
+      S.memoirs = msg;
+      document.dispatchEvent(new CustomEvent('memoirs-changed'));
+      break;
+    case 'profile_draft':
+      import('./assistant-panel.js').then((m) => m.applyProfileDraft(msg.profile || {}));
+      break;
+    case 'delegations':
+      import('./work.js').then((w) => w.applyDelegations(msg.items));
+      break;
+    case 'recipes':
+      S.recipes = Array.isArray(msg.recipes) ? msg.recipes : [];
+      import('./recipes.js').then((m) => m.applyRecipes(msg.recipes));
+      break;
+    case 'profile':
+      S.profile = msg;
+      document.dispatchEvent(new CustomEvent('profile-changed'));
+      break;
 
     case 'scheduled_error':
       showScheduledError(msg.message);

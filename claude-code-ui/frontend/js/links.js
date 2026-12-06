@@ -5,6 +5,7 @@
  * Only entity ids the server says exist are linked — a regex alone would happily
  * link "configuration.yaml".
  */
+import { t } from './i18n.js';
 import { revealDom } from './confidential.js';
 import { S } from './state.js';
 import { messagesEl } from './dom.js';
@@ -149,9 +150,46 @@ export function fixAnchorTargets(root) {
   }
 }
 
+// 1.10: "[source : 03_Travail/offre.docx]" and "[suivi : ab12cd34]" in a reply
+// become chips that open the file in the viewer, or the Suivis panel.
+const SOURCE_RE = /\[(source|suivi)\s*:\s*([^\]\n]{1,200})\]/g;
+export function linkifySources(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (/\[(source|suivi)\s*:/.test(n.nodeValue) && !n.parentElement.closest('pre, code, a') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
+  });
+  const nodes = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+  for (const n of nodes) {
+    const frag = document.createDocumentFragment();
+    let last = 0;
+    const text = n.nodeValue;
+    SOURCE_RE.lastIndex = 0;
+    for (const m of text.matchAll(SOURCE_RE)) {
+      frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+      const a = document.createElement('a');
+      a.href = '#';
+      a.className = `source-chip source-${m[1]}`;
+      const target = m[2].trim();
+      a.textContent = m[1] === 'suivi' ? `↗ suivi` : `↗ ${target.split('/').pop()}`;
+      a.title = target;
+      a.onclick = (e) => {
+        e.preventDefault();
+        if (m[1] === 'suivi') import('./work.js').then((w) => w.openWork('followups'));
+        else if (!/^conversation/i.test(target)) import('./artifacts.js').then((x) => x.openArtifact(target, target.split('.').pop().toLowerCase()));
+      };
+      frag.appendChild(a);
+      last = m.index + m[0].length;
+    }
+    frag.appendChild(document.createTextNode(text.slice(last)));
+    n.replaceWith(frag);
+  }
+  SOURCE_RE.lastIndex = 0;
+}
+
 export function renderMarkdown(el, raw) {
   el.innerHTML = marked.parse(raw);
   revealDom(el);
+  linkifySources(el);
   linkifyEntities(el);
   fixAnchorTargets(el);
   el.querySelectorAll('pre').forEach(addCopyButton);
@@ -186,14 +224,14 @@ export function addCopyButton(pre) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'copy-btn';
-  btn.textContent = 'Copy';
+  btn.textContent = t('Copier', 'Copy');
   btn.title = 'Copy to clipboard';
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     copyText(text).then((ok) => {
-      btn.textContent = ok ? 'Copied' : 'Failed';
+      btn.textContent = ok ? t('Copié', 'Copied') : t('Échec', 'Failed');
       btn.classList.toggle('copied', ok);
-      setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1500);
+      setTimeout(() => { btn.textContent = t('Copier', 'Copy'); btn.classList.remove('copied'); }, 1500);
     });
   });
   pre.appendChild(btn);

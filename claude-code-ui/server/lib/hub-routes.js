@@ -23,6 +23,7 @@ import * as depot from './depot.js';
 import * as redact from './redact.js';
 import { sensitivePassages } from './sensitive.js';
 import * as lexicon from './lexicon.js';
+import * as assistant from './assistant.js';
 import { readFileSync, statSync as statS, readdirSync as readdirS } from 'fs';
 
 const json = express.json({ limit: '1mb' });
@@ -39,6 +40,8 @@ function inWorkspace(rel) {
 
 export function registerHubRoutes(app) {
   registerVaultRoutes(app);
+  // ── Reformuler (assistant.js): one quick call on a selection ──
+  app.post('/api/rewrite', json, wrap(async (req) => ({ ok: true, text: await assistant.rewrite(req.body || {}) })));
   // ── Confidential drop folder: a file sent from the browser, wherever HA is reachable ──
   // write-only: it lands in the drop folder (outside the workspace, so outside the Drive),
   // nothing is read back or sent anywhere; the next tick pseudonymises it

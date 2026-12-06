@@ -13,6 +13,7 @@ import { renderUsage } from './usage-panel.js';
 import { artifactCard } from './artifacts.js';
 import { t, LOCALE } from './i18n.js';
 import { setThinkingStep } from './thinking.js';
+import { attachReplyActions, attachAllReplyActions } from './reply-actions.js';
 
 // ── Message rendering ──────────────────────────────────────────────────────
 
@@ -518,6 +519,7 @@ export function getInputSummary(name, input) {
 
 export function appendResultLine({ success, turns }) {
   endToolGroup();
+  attachReplyActions();
   const div = document.createElement('div');
   div.className = 'result-line';
   const parts = [success ? t('Terminé', 'Done') : t('Terminé avec des erreurs', 'Finished with errors')];
@@ -667,6 +669,7 @@ export function renderHistory(items, artifacts = []) {
     S.lastAssistantBubble = null;
     endToolGroup();   // finalise (and collapse) any trailing tool-call group
     flushCards(null);
+    attachAllReplyActions();
     renderUsage();    // keep the Usage panel in sync with the just-rebuilt totals
   } finally {
     S.suppressAutoScroll = false;

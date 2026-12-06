@@ -86,6 +86,21 @@ inputForm.onsubmit = async (e) => {
     payload.push({ name, mediaType: mt, data: dataUrl, ...(check.extra?.get(a) || {}) });
     bubbleAtts.push({ name, isImage: a.isImage, dataUrl });
   }
+  // 1.10: a delegated task goes to its own run (delegations.js), not into this conversation.
+  const tb = steer ? {} : toolboxFields();
+  if (tb.delegate) {
+    if (!text) { updateSendBtn(); return; }
+    S.ws.send(JSON.stringify({ type: 'prompt', delegate: true, text, deadline: tb.deadline,
+      attachments: payload.length ? payload : undefined, ...confidentialFields() }));
+    promptInput.value = '';
+    localStorage.removeItem('draft');
+    clearAttachments();
+    resizeTextarea();
+    afterSend();
+    updateSendBtn();
+    import('./work.js').then((w) => w.delegated());
+    return;
+  }
   if (readFailed) appendErrorBubble(`${readFailed} attachment${readFailed > 1 ? 's' : ''} could not be read and ${readFailed > 1 ? 'were' : 'was'} skipped.`);
   if (!payload.length && !text) { updateSendBtn(); return; }   // nothing usable to send
 
@@ -111,7 +126,7 @@ inputForm.onsubmit = async (e) => {
     effort: localStorage.getItem('effort') || undefined,
     ...currentModeFields(),
     roles: currentRoleIds(),
-    ...(steer ? {} : toolboxFields()),
+    ...tb,
     ...confidentialFields(),
     ...voiceFields(text),
     ...(steer ? { steer: true } : {}),

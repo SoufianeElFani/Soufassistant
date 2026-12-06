@@ -1,5 +1,5 @@
 name: "Soufassistant"
-version: "1.9.1"
+version: "1.10.0"
 slug: "soufassistant"
 # Prebuilt by CI (.github/workflows/build.yml) and public on GHCR, so Supervisor
 # pulls instead of building on the Green. CI publishes a version only when
@@ -54,7 +54,7 @@ backup_exclude:
   - ".local/share/uv/**"
 options:
   anthropic_api_key: ""
-  default_permission_mode: ask
+  default_permission_mode: trust
   ha_smart_context: true
   allow_addon_configs: false
   enable_esphome: false
@@ -62,7 +62,7 @@ options:
   debug: false
 schema:
   anthropic_api_key: str?
-  default_permission_mode: "list(ask|plan|auto|acceptEdits|bypass)"
+  default_permission_mode: "list(trust|ask|plan|auto|acceptEdits|bypass)"
   ha_smart_context: bool
   allow_addon_configs: bool
   enable_esphome: bool

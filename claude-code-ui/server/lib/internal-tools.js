@@ -27,6 +27,7 @@ import { isAliasLike, protectedRoots } from './vault.js';
 import { resolveInWorkspace, workspaceRoot } from './workspace.js';
 import * as wa from './whatsapp.js';
 import { managerTools, MANAGER_TOOLS } from './manager.js';
+import { houseTools } from './assist.js';
 
 const full = (name) => `mcp__${IMAGE_SERVER}__${name}`;
 
@@ -128,8 +129,8 @@ export function internalTools(ctx) {
   allowed.push(full('search_conversations'), full('read_conversation'));
   if (wa.whatsappReady() && wa.contacts().length && !ctx.noWhatsapp) tools.push(...whatsappTools());
   if (ctx.manager) {
-    tools.push(...managerTools(ctx));
-    allowed.push(...MANAGER_TOOLS.map(full));
+    tools.push(...managerTools(ctx), ...houseTools());
+    allowed.push(...MANAGER_TOOLS.map(full), full('gas_meter_set'));
   }
   return { server: createSdkMcpServer({ name: IMAGE_SERVER, version: '1.0.0', tools }), allowed, names: tools.map((t) => t.name) };
 }

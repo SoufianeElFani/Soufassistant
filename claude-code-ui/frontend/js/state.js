@@ -92,6 +92,8 @@ export const S = {
   team: [],
   /** Suivis and client fiches (work.js). */
   followups: [],
+  delegations: [],
+  recipes: [],
   clientFiles: [],
   teamEditingId: null,
 };

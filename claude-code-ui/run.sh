@@ -176,7 +176,7 @@ start_server() {
     export SERVER_PORT="${port}"
     export WORK_DIR="/config"
     export PLUGIN_DIR="/opt/plugins/homeassistant-config"
-    export DEFAULT_PERMISSION_MODE=$(bashio::config 'default_permission_mode' 'ask')
+    export DEFAULT_PERMISSION_MODE=$(bashio::config 'default_permission_mode' 'trust')
     export DEBUG_MODE=$(bashio::config 'debug' 'false')
     export VERBOSE_LOGGING=$(bashio::config 'verbose_logging' 'false')
 

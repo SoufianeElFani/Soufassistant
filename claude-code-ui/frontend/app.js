@@ -43,6 +43,11 @@
  *   voice.js        dictation and the spoken conversation (Web Speech API)
  *   work.js         Suivis, Fiches clients and the Monday briefing (1.9.1)
  *   mail.js         the composer's ✉ Mail button: paste a thread, get the triage
+ *   experience.js   simple / expert mode, the Settings' Assistant block (1.10)
+ *   reply-actions.js actions and 👍/👎 under replies, Reformuler on a selection
+ *   recipes.js      templates ("/" and ✚ › Modèles); delegate.js the ✚ › Déléguer dialog
+ *   assistant-panel.js Mon assistant: profile, offers memory, Dutch notebook, Siri / Assist
+ *   meeting.js      ✚ › Enregistrer une réunion (local transcript) and the FR⇄NL interpreter
  */
 import { promptInput } from './js/dom.js';
 import { connect } from './js/connection.js';
@@ -77,6 +82,9 @@ import './js/hub.js';
 import './js/shell.js';
 import './js/work.js';
 import './js/mail.js';
+import './js/assistant-panel.js';
+import './js/reply-actions.js';
+import './js/experience.js';
 
 // Before anything renders: everything below is laid out inside the frame this
 // sizes, and getting it wrong puts the composer below the fold on a phone.

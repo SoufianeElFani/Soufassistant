@@ -23,14 +23,14 @@ import { resolveInWorkspace } from './workspace.js';
 export const FILE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 
 // ── Titles and pins ──────────────────────────────────────────────────────────
-let meta = { titles: {}, autoTitles: {}, pinned: [], artifacts: {}, contested: {} };
+let meta = { titles: {}, autoTitles: {}, folders: {}, pinned: [], artifacts: {}, contested: {} };
 
 export function loadSessionMeta() {
   try {
     const d = JSON.parse(readFileSync(SESSION_META_FILE, 'utf8'));
     const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-    meta = { titles: obj(d.titles), autoTitles: obj(d.autoTitles), pinned: Array.isArray(d.pinned) ? d.pinned : [], artifacts: obj(d.artifacts), contested: obj(d.contested) };
-  } catch { meta = { titles: {}, autoTitles: {}, pinned: [], artifacts: {}, contested: {} }; }
+    meta = { titles: obj(d.titles), autoTitles: obj(d.autoTitles), folders: obj(d.folders), pinned: Array.isArray(d.pinned) ? d.pinned : [], artifacts: obj(d.artifacts), contested: obj(d.contested) };
+  } catch { meta = { titles: {}, autoTitles: {}, folders: {}, pinned: [], artifacts: {}, contested: {} }; }
 }
 function saveMeta() {
   try { writeFileAtomic(SESSION_META_FILE, JSON.stringify(meta, null, 2)); }
@@ -50,6 +50,14 @@ export function setAutoTitle(id, title) {
   saveMeta();
 }
 
+/** The dossier (client, project or category) a conversation belongs to (1.10). */
+export function folderOf(id) { return meta.folders[id] || null; }
+export function setFolder(id, folder) {
+  const f = String(folder || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (f) meta.folders[id] = f; else delete meta.folders[id];
+  saveMeta();
+}
+
 export function setPinned(id, pinned) {
   meta.pinned = meta.pinned.filter((x) => x !== id);
   if (pinned) meta.pinned.unshift(id);
@@ -59,6 +67,7 @@ export function setPinned(id, pinned) {
 export function forgetSession(id) {
   delete meta.titles[id];
   delete meta.autoTitles[id];
+  delete meta.folders[id];
   delete meta.artifacts[id];
   meta.pinned = meta.pinned.filter((x) => x !== id);
   saveMeta();
@@ -196,6 +205,7 @@ export function decoratedSessions(list = listSessions()) {
       ...s,
       title: meta.titles[s.id] || meta.autoTitles[s.id] || s.title,
       autoTitle: meta.autoTitles[s.id] || s.title,
+      folder: meta.folders[s.id] || null,
       pinned: meta.pinned.includes(s.id),
       artifactCount: a.count,
       artifacts: a.files,

@@ -29,6 +29,7 @@ describe('confidential shield in the browser', { skip }, () => {
       { steps: [{ text: 'Ok 5' }] }, { steps: [{ text: 'Ok 6' }] }, { steps: [{ text: 'Ok 7' }] }] } });
     browser = await puppeteer.launch({ executablePath, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
     page = await browser.newPage();
+    await page.evaluateOnNewDocument(() => { try { localStorage.setItem('expertMode', 'on'); localStorage.setItem('permTrustMigrated', '1'); if (!localStorage.getItem('permMode')) localStorage.setItem('permMode', 'ask'); } catch { /* sandboxed frames */ } });
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(h.baseUrl, { waitUntil: 'networkidle0' });
   });

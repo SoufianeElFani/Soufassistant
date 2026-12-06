@@ -17,12 +17,13 @@ import * as followups from './followups.js';
 import * as fiches from './client-files.js';
 import { broadcast } from './broadcast.js';
 import * as vault from './vault.js';
+import * as memoirs from './memoirs.js';
 
 const text = (t) => ({ content: [{ type: 'text', text: t }] });
 const fail = (t) => ({ isError: true, content: [{ type: 'text', text: t }] });
 const guard = (fn) => async (a) => { try { return await fn(a); } catch (e) { return fail(e.message); } };
 
-export const MANAGER_TOOLS = ['followup_add', 'followup_list', 'followup_update', 'client_file_read', 'client_file_note', 'client_file_write'];
+export const MANAGER_TOOLS = ['followup_add', 'followup_list', 'followup_update', 'client_file_read', 'client_file_note', 'client_file_write', 'offer_save', 'offer_search', 'dutch_note'];
 
 /**
  * ctx: { key: () => conversation key, confidential: bool, reveal: bool }
@@ -76,6 +77,23 @@ export function managerTools(ctx = {}) {
         if (!ctx.confidential) return fail('Les fiches ne se modifient que dans une conversation confidentielle (bouclier activé). Dis-le à l\'utilisateur.');
         return text(`Fiche enregistrée : ${fiches.replace(name, content)}`);
       })),
+    tool('offer_save', 'Record or update an offer in the offers memory (pseudonyms): name, client, domain, lots with hours / rate / amount, total, status (en cours, gagnée, perdue, abandonnée), what the client said, the file. Use it when an offer is finalised, sent, won or lost.',
+      { name: z.string().min(3).max(120), client: z.string().max(80).optional(), domain: z.string().max(120).optional(), date: z.string().max(10).optional(),
+        lots: z.array(z.object({ name: z.string().max(120), hours: z.number().optional(), rate: z.number().optional(), amount: z.number().optional() })).max(40).optional(),
+        total: z.number().optional(), status: z.enum(['en cours', 'gagnée', 'perdue', 'abandonnée']).optional(), feedback: z.string().max(1500).optional(), file: z.string().max(300).optional() },
+      guard(async (a) => { const o = memoirs.saveOffer(a); return text(`Offre enregistrée : ${o.name} (${o.status}${o.total ? `, ${o.total.toLocaleString('fr-BE')} €` : ''}).`); })),
+    tool('offer_search', 'Look up past offers like a new one (keywords: domain, client, lot names): the closest offers, the hours seen per lot before (avg / min / max) and the win rate. Use it before proposing a breakdown or an estimate, and point out gaps with the history.',
+      { query: z.string().max(300) },
+      guard(async ({ query: q }) => {
+        const r = memoirs.searchOffers(q);
+        if (!r.offers.length) return text('Aucune offre comparable dans la mémoire (elle se remplit au fil des offres enregistrées).');
+        const lines = r.offers.map((o) => `- ${o.name} · ${o.client || '?'} · ${o.date} · ${o.status}${o.total ? ` · ${o.total.toLocaleString('fr-BE')} €` : ''}\n  ${o.lots.map((l) => `${l.name}: ${l.hours ?? '?'} h${l.rate ? ` × ${l.rate} €` : ''}`).join(' | ')}${o.feedback ? `\n  retour client : ${o.feedback}` : ''}`);
+        const stats = r.stats.map((x) => `- ${x.lot} : ${x.avg} h en moyenne (${x.min}–${x.max}, ${x.n} offre${x.n > 1 ? 's' : ''})`);
+        return text(`${show(lines.join('\n'))}\n\nHeures par lot :\n${show(stats.join('\n')) || '- —'}${r.winRate != null ? `\nTaux de réussite : ${r.winRate} %` : ''}`);
+      })),
+    tool('dutch_note', 'Save Dutch corrections or phrases worth learning to the user\'s notebook (wrong → right, why in French). Use it whenever the user writes Dutch, or you write Dutch for them.',
+      { entries: z.array(z.object({ wrong: z.string().max(300).optional(), right: z.string().min(1).max(300), why: z.string().max(300).optional() })).min(1).max(10) },
+      guard(async ({ entries }) => text(`${memoirs.addDutch(entries)} entrée(s) ajoutée(s) au carnet de néerlandais.`))),
   ];
 }
 
@@ -106,6 +124,18 @@ Dans toute conversation, quand un engagement clair apparaît (l'utilisateur prom
 ${names.length ? `Fiches existantes : ${names.join(', ')}.` : 'Aucune fiche pour l\'instant.'} Quand un message parle de l'un de ces clients ou projets, lis sa fiche (client_file_read) avant de répondre. ${confidential
     ? 'Après avoir appris quelque chose de durable sur un client ou un projet (contact, décision, montant, tension, prochaine étape), mets sa fiche à jour : client_file_note pour un fait daté, client_file_write pour la restructurer. Crée la fiche d\'un client ou projet qui revient. Pseudonymes uniquement.'
     : 'Ici le bouclier confidentiel est éteint : les fiches sont en lecture seule. Si l\'utilisateur veut en mettre une à jour, dis-lui d\'activer le bouclier.'}
+
+### Contrôle qualité avant envoi
+Quand l'utilisateur demande un « contrôle qualité avant envoi » d'un livrable (deck, offre, Excel, mail), vérifie, en ouvrant les fichiers : police Arial partout ; aucun bas de page signé (« Fait par … ») ; chiffres cohérents entre deck, offre et Excel (totaux, heures × taux) ; aucun nom réel dans une version pseudonymisée ; orthographe et grammaire (FR, NL, EN) ; aucun champ « à compléter » ou surligné oublié ; dates et références d'offre à jour. Réponds par une liste ✅ / ⚠️ / ❌, puis propose de corriger les ⚠️ et ❌ en une fois.
+
+### Sources
+Quand ta réponse s'appuie sur une fiche, un suivi, un fichier de l'espace de travail ou une conversation passée, cite la source à la fin de la phrase sous la forme [source : chemin/relatif/du/fichier] (chemin relatif à l'espace de travail, cliquable dans l'app) ou [suivi : id] ou [conversation : titre]. N'invente jamais une source.
+
+### Mémoire des offres
+Quand une offre est finalisée, envoyée, gagnée ou perdue, enregistre-la (offer_save : lots, heures, taux, total, statut, retour client). Avant de proposer une découpe ou un chiffrage, consulte offer_search et signale les écarts avec l'historique (« l'audit est à 190 h ici, 120 h en moyenne sur tes 5 dernières offres »).
+
+### Néerlandais
+Quand l'utilisateur écrit en néerlandais, ou te demande un texte en néerlandais, ajoute à la fin une courte partie « 🇳🇱 À retenir » (2 ou 3 corrections ou tournures, expliquées en français) et enregistre-les avec dutch_note.
 
 ### Étapes lisibles
 Chaque commande Bash reçoit une \`description\` courte, en français, qui dit en clair ce que fait l'étape (par ex. « Mesurer le temps de chargement des conversations »), jamais la commande elle-même. Quand une étape échoue, dis en une phrase ce qui a échoué et ce que tu fais ensuite.`,

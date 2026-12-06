@@ -25,6 +25,7 @@ describe('a panel field and the phone keyboard', { skip }, () => {
     h = await startServer({ scenario: { runs: [] } });
     browser = await puppeteer.launch({ executablePath, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
     page = await browser.newPage();
+    await page.evaluateOnNewDocument(() => { try { localStorage.setItem('expertMode', 'on'); localStorage.setItem('permTrustMigrated', '1'); if (!localStorage.getItem('permMode')) localStorage.setItem('permMode', 'ask'); } catch { /* sandboxed frames */ } });
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.setViewport(phone(844));
     await page.goto(h.baseUrl, { waitUntil: 'networkidle0' });

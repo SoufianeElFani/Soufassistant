@@ -37,6 +37,7 @@ export function runOf(id) {
 }
 
 let modeFilter = localStorage.getItem('sessionsModeFilter') || 'all';
+let folderFilter = localStorage.getItem('sessionsFolderFilter') || '';   // 1.10: dossier (client, projet, catégorie)
 let artifactsOnly = localStorage.getItem('sessionsArtifactsOnly') === 'on';
 let openFilesId = null;   // the row whose artifacts are unfolded
 
@@ -115,6 +116,10 @@ function menu(s) {
   act(t('✎ Renommer', '✎ Rename'), t('Renommer', 'Rename'), () => {
     const name = prompt(t('Titre de la conversation (vide = automatique) :', 'Conversation title (empty = automatic):'), s.title);
     if (name !== null) send({ type: 'session_rename', id: s.id, title: name });
+  });
+  act(t('🗂 Dossier…', '🗂 Folder…'), t('Ranger dans un client, un projet ou une catégorie', 'File under a client, project or category'), () => {
+    const f = prompt(t('Dossier (client, projet, Maison, Travail…) — vide pour retirer :', 'Folder — empty to remove:'), s.folder || '');
+    if (f !== null) send({ type: 'session_folder', id: s.id, folder: f });
   });
   act(t('⧉ Dupliquer', '⧉ Duplicate'), t('Une copie pour partir dans une autre direction', 'A copy to continue in another direction'), () => send({ type: 'session_duplicate', id: s.id }));
   act(t('⇩ Exporter', '⇩ Export'), t('Enregistrer en Markdown dans l\'espace de travail (Conversations/)', 'Save as Markdown in the workspace (Conversations/)'), () => send({ type: 'session_export', id: s.id }));
@@ -273,11 +278,31 @@ function renderFilter() {
   };
   sessionsFilterEl.appendChild(files);
   const running = S.runs.length;
-  if (running) sessionsFilterEl.appendChild(el('span', 'sessions-running-count', `${running} running`));
+  if (running) sessionsFilterEl.appendChild(el('span', 'sessions-running-count', t(`${running} en cours`, `${running} running`)));
+  // Dossiers: the client, project or category each conversation was filed under.
+  const folders = {};
+  for (const x of S.sessions) if (x.folder) folders[x.folder] = (folders[x.folder] || 0) + 1;
+  const names = Object.keys(folders).sort((a, b) => folders[b] - folders[a]);
+  if (names.length) {
+    const row = el('div', 'folder-chips');
+    for (const f of names) {
+      const c = el('button', `ws-chip folder-chip${folderFilter === f ? ' active' : ''}`, `${f} ${folders[f]}`);
+      c.type = 'button';
+      c.onclick = (e) => {
+        e.stopPropagation();
+        folderFilter = folderFilter === f ? '' : f;
+        localStorage.setItem('sessionsFolderFilter', folderFilter);
+        renderSessions();
+      };
+      row.appendChild(c);
+    }
+    sessionsFilterEl.appendChild(row);
+  }
 }
 
 const hasFiles = (id) => (S.sessions.find((x) => x.id === id)?.artifactCount || 0) > 0;
-const passes = (id) => (modeFilter === 'all' || modeOf(id).mode === modeFilter) && (!artifactsOnly || hasFiles(id));
+const folderOk = (id) => !folderFilter || S.sessions.find((x) => x.id === id)?.folder === folderFilter;
+const passes = (id) => (modeFilter === 'all' || modeOf(id).mode === modeFilter) && (!artifactsOnly || hasFiles(id)) && folderOk(id);
 
 export function renderSessions() {
   renderFilter();

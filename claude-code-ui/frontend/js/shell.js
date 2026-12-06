@@ -29,7 +29,7 @@ import { counts, openWork, draftPrompt, bucket, localDate } from './work.js';
 import { openMail } from './mail.js';
 import { reveal } from './confidential.js';
 
-import { t } from './i18n.js';
+import { t, LOCALE } from './i18n.js';
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -254,11 +254,11 @@ const left = document.querySelector('.composer-left');
 const right = el('div', 'composer-right');
 const attach = $('attach-btn'), tools = $('toolbox-btn'), roles = $('roles-btn'), mic = $('mic-btn'), talk = $('talk-btn'), send = $('send-btn');
 setIcon(attach, 'paperclip', 19);
-setIcon(tools, 'sliders', 19);
+setIcon(tools, 'plus', 19);
 setIcon(roles, 'user', 19);
 setIcon(mic, 'mic', 19);
 setIcon(talk, 'phone', 19);
-tools.title = t('Options : agent, recherche approfondie, autonomie, projet', 'Options: agent, deep research, autonomous, project');
+tools.title = t('Actions : joindre, mail, déléguer, réunion, modèles, agent…', 'Actions: attach, mail, delegate, meeting, templates, agent…');
 for (const b of [attach, tools, roles, $('conf-btn'), $('mail-btn')].filter(Boolean)) left.appendChild(b);
 for (const id of ['composer-mode', 'composer-project']) { const n = $(id); if (n) left.appendChild(n); }
 
@@ -351,18 +351,20 @@ const greeting = () => {
 };
 const SUGGESTIONS = [
   { icon: 'mail', tag: t('Mail', 'Mail'), title: t('Traiter un mail', 'Handle a mail'), run: () => openMail() },
-  { icon: 'users', tag: t('Réunion', 'Meeting'), title: t('Préparer une réunion', 'Prepare a meeting'), text: t('Prépare ma réunion avec ', 'Prepare my meeting with ') },
-  { icon: 'tasks', tag: t('Suivis', 'Follow-ups'), title: t('Mes suivis', 'My follow-ups'), run: () => openWork('followups') },
+  { icon: 'bot', tag: t('Déléguer', 'Delegate'), title: t('Déléguer une tâche', 'Delegate a task'), run: () => import('./delegate.js').then((m) => m.openDelegate()) },
+  { icon: 'mic', tag: t('Réunion', 'Meeting'), title: t('Enregistrer une réunion', 'Record a meeting'), run: () => import('./meeting.js').then((m) => m.openMeeting('meeting')) },
+  { icon: 'users', tag: t('Préparer', 'Prepare'), title: t('Préparer une réunion', 'Prepare a meeting'), text: t('Prépare ma réunion avec ', 'Prepare my meeting with ') },
   { icon: 'slides', tag: t('Créer', 'Create'), title: t('Une présentation', 'A presentation'), text: t('Prépare une présentation de 8 slides sur ', 'Make an 8-slide presentation about ') },
-  { icon: 'target', tag: t('Recherche', 'Research'), title: t('Recherche approfondie', 'Deep research'), text: t('Fais une recherche approfondie sur ', 'Do deep research on '), research: true },
   { icon: 'house', tag: t('Maison', 'Home'), title: t('Le point sur la maison', 'House check'), text: t('Fais le point sur la maison : énergie du jour, chauffage, alertes et appareils hors ligne.', 'Give me a house check: today\'s energy, heating, alerts and offline devices.'), mode: 'code' },
-];
-function renderHome() {
+];function renderHome() {
   home.innerHTML = '';
   const mark = el('div', 'home-mark');
-  mark.innerHTML = LOGO(56);
+  mark.innerHTML = LOGO(44);
   const h = el('h1', 'home-title', greeting());
-  const sub = el('p', 'home-sub', t('Que fait-on aujourd\'hui ?', 'What are we doing today?'));
+  const date = new Date().toLocaleDateString(LOCALE ? [LOCALE] : [], { weekday: 'long', day: 'numeric', month: 'long' });
+  const sub = el('p', 'home-sub', date.charAt(0).toUpperCase() + date.slice(1));
+  const board = el('div', 'today-board');
+  for (const card of [nextActions(), reviewCard(), runningCard(), meetingsCard(), todayStrip()]) if (card) board.appendChild(card);
   const grid = el('div', 'home-grid');
   SUGGESTIONS.forEach((s, i) => {
     const c = el('button', 'home-card');
@@ -381,39 +383,115 @@ function renderHome() {
     grid.appendChild(c);
   });
   const hint = el('p', 'home-hint');
-  hint.innerHTML = `<kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd> ${t('tout retrouver', 'reach anything')} <span>·</span> ${icon('sliders', 13)} ${t('agents, recherche, autonomie', 'agents, research, autonomy')}`;
-  home.append(mark, h, sub, todayStrip(), grid, hint);
+  hint.innerHTML = `<kbd>${isMac ? '⌘' : 'Ctrl'} K</kbd> ${t('tout retrouver', 'reach anything')} <span>·</span> <kbd>/</kbd> ${t('modèles', 'templates')} <span>·</span> ✚ ${t('déléguer, mail, réunion', 'delegate, mail, meeting')}`;
+  home.append(mark, h, sub, board, grid, hint);
 }
 
-/** What is due: overdue and today's follow-ups, one line each, above the cards. */
-function todayStrip() {
-  const box = el('div', 'home-today');
-  const c = counts();
-  if (!c.open) { box.classList.add('hidden'); return box; }
-  const today = localDate();
-  const head = el('button', 'home-today-head');
+// ── The day board (1.10) ────────────────────────────────────────────────────
+const boardCard = (cls, title, iconName, onOpen) => {
+  const c = el('section', `today-card ${cls}`);
+  const head = el('button', 'today-card-head');
   head.type = 'button';
+  head.innerHTML = `${icon(iconName, 15)}<span>${title}</span>`;
+  if (onOpen) head.onclick = onOpen; else head.disabled = true;
+  c.appendChild(head);
+  return c;
+};
+const line = (text, onClick, cls = '') => {
+  const b = el('button', `today-line ${cls}`);
+  b.type = 'button';
+  b.textContent = text;
+  if (onClick) b.onclick = onClick;
+  return b;
+};
+
+/** Up to three concrete next steps, from what is waiting. Pure on S. */
+export function suggestions(now = new Date()) {
+  const out = [];
+  const today = localDate(now);
+  for (const d of (S.delegations || []).filter((x) => x.status === 'review').slice(0, 2)) {
+    out.push({ text: t(`Valider « ${reveal(d.title)} »`, `Review "${reveal(d.title)}"`), run: () => openWork('review') });
+  }
+  const late = (S.followups || []).filter((x) => x.status === 'open' && x.due && x.due < today).sort((a, b) => a.due.localeCompare(b.due));
+  for (const x of late) {
+    if (out.length >= 3) break;
+    const days = Math.round((Date.parse(today) - Date.parse(x.due)) / 864e5);
+    if (x.kind === 'todo') out.push({ text: t(`Faire : ${reveal(x.title)} (${days} j de retard)`, `Do: ${reveal(x.title)} (${days} d late)`), run: () => openWork('followups') });
+    else out.push({
+      text: t(`Relancer ${reveal(x.who || '')} — ${reveal(x.title)}${x.amount != null ? ` (${Number(x.amount).toLocaleString('fr-BE')} €)` : ''}, ${days} j de retard`, `Nudge ${reveal(x.who || '')} — ${reveal(x.title)}`),
+      run: () => draftPrompt(t(`Rédige une relance courtoise mais ferme pour ce suivi : « ${reveal(x.title)} »${x.who ? ` (attendu de ${reveal(x.who)})` : ''}, échéance ${x.due}.`, `Draft a reminder for: "${reveal(x.title)}".`), x.sessionId),
+    });
+  }
+  const soon = (S.meetings?.items || []).find((m) => !m.brief && Date.parse(m.start) > now.getTime() && Date.parse(m.start) - now.getTime() < 3 * 3600e3);
+  if (soon && out.length < 3) out.push({ text: t(`Préparer « ${reveal(soon.title)} »`, `Prepare "${reveal(soon.title)}"`), run: () => S.ws?.send(JSON.stringify({ type: 'meeting_brief', id: soon.id })) });
+  return out.slice(0, 3);
+}
+
+function nextActions() {
+  const list = suggestions();
+  if (!list.length) return null;
+  const c = boardCard('today-next', t('Prochaines actions', 'Next steps'), 'bolt');
+  for (const x of list) c.appendChild(line(`→ ${x.text}`, x.run));
+  return c;
+}
+function reviewCard() {
+  const rows = (S.delegations || []).filter((d) => d.status === 'review');
+  if (!rows.length) return null;
+  const c = boardCard('today-review', `${t('À valider', 'To review')} · ${rows.length}`, 'check', () => openWork('review'));
+  for (const d of rows.slice(0, 3)) c.appendChild(line(reveal(d.title), () => openWork('review')));
+  return c;
+}
+function runningCard() {
+  const rows = (S.delegations || []).filter((d) => d.status === 'running' || d.status === 'queued');
+  if (!rows.length) return null;
+  const c = boardCard('today-running', `${t('En cours', 'In progress')} · ${rows.length}`, 'activity', () => openWork('review'));
+  for (const d of rows.slice(0, 3)) {
+    const total = (d.plan || []).length;
+    const done = (d.plan || []).filter((p) => p.status === 'completed').length;
+    c.appendChild(line(`${reveal(d.title)}${total ? ` — ${done}/${total}` : ''}`, () => openWork('review')));
+  }
+  return c;
+}
+function meetingsCard() {
+  const m = S.meetings;
+  if (!m?.connected || !(m.items || []).length) return null;
+  const c = boardCard('today-meetings', `${t('Réunions', 'Meetings')} · ${m.items.length}`, 'calendar');
+  for (const e of m.items) {
+    const at = new Date(e.start).toLocaleTimeString(LOCALE ? [LOCALE] : [], { hour: '2-digit', minute: '2-digit' });
+    const row = el('div', 'today-meeting');
+    row.appendChild(el('span', 'today-meeting-time', at));
+    row.appendChild(el('span', 'today-meeting-title', reveal(e.title)));
+    const b = el('button', 'work-act', e.brief ? t('Brief', 'Brief') : t('Préparer', 'Prepare'));
+    b.type = 'button';
+    b.onclick = (ev) => {
+      ev.stopPropagation();
+      if (e.brief) { const d = el('div', 'today-brief'); d.textContent = reveal(e.brief); row.after(d); b.disabled = true; }
+      else { b.textContent = '…'; b.disabled = true; S.ws?.send(JSON.stringify({ type: 'meeting_brief', id: e.id })); }
+    };
+    row.appendChild(b);
+    c.appendChild(row);
+  }
+  return c;
+}
+
+/** The follow-ups due: overdue and today's, one line each. */
+function todayStrip() {
+  const c0 = counts();
+  if (!c0.open) return null;
+  const today = localDate();
   const bits = [];
-  if (c.overdue) bits.push(t(`${c.overdue} en retard`, `${c.overdue} overdue`));
-  if (c.today) bits.push(t(`${c.today} aujourd'hui`, `${c.today} today`));
-  if (c.week) bits.push(t(`${c.week} cette semaine`, `${c.week} this week`));
-  if (!bits.length) bits.push(t(`${c.open} ouverts`, `${c.open} open`));
-  head.innerHTML = `${icon('tasks', 15)}<span>${t('Suivis', 'Follow-ups')} · ${bits.join(' · ')}</span>${icon('chevron', 13)}`;
-  head.classList.toggle('late', c.overdue > 0);
-  head.onclick = () => openWork('followups');
-  box.appendChild(head);
+  if (c0.overdue) bits.push(t(`${c0.overdue} en retard`, `${c0.overdue} overdue`));
+  if (c0.today) bits.push(t(`${c0.today} aujourd'hui`, `${c0.today} today`));
+  if (c0.week) bits.push(t(`${c0.week} cette semaine`, `${c0.week} this week`));
+  if (!bits.length) bits.push(t(`${c0.open} ouverts`, `${c0.open} open`));
+  const c = boardCard(`today-followups home-today${c0.overdue ? ' late' : ''}`, `${t('Suivis', 'Follow-ups')} · ${bits.join(' · ')}`, 'tasks', () => openWork('followups'));
   const urgent = (S.followups || []).filter((x) => x.status === 'open' && ['overdue', 'today'].includes(bucket(x, today)))
     .sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3);
-  for (const x of urgent) {
-    const r = el('button', 'home-today-item');
-    r.type = 'button';
-    r.textContent = `${bucket(x, today) === 'overdue' ? '⚠ ' : ''}${reveal(x.title)}${x.who ? ` — ${reveal(x.who)}` : ''}`;
-    r.onclick = () => openWork('followups');
-    box.appendChild(r);
-  }
-  return box;
+  for (const x of urgent) c.appendChild(line(`${bucket(x, today) === 'overdue' ? '⚠ ' : ''}${reveal(x.title)}${x.who ? ` — ${reveal(x.who)}` : ''}`, () => openWork('followups'), 'home-today-item'));
+  return c;
 }
-document.addEventListener('followups-changed', () => { if (!home.classList.contains('hidden')) renderHome(); });
+for (const ev of ['followups-changed', 'meetings-changed']) document.addEventListener(ev, () => { if (!home.classList.contains('hidden')) renderHome(); });
+
 function syncHome() {
   const empty = !messagesEl.children.length;
   const loginShown = !$('login-screen')?.classList.contains('hidden');
@@ -448,6 +526,12 @@ function actions() {
     { g: G.act, icon: 'compose', label: t('Nouvelle conversation', 'New chat'), run: click('new-session-btn'), kw: 'new nouveau' },
     { g: G.act, icon: 'mail', label: t('Traiter un mail', 'Handle a mail'), run: () => openMail(), kw: 'mail email courriel triage' },
     { g: G.act, icon: 'tasks', label: t('Suivis', 'Follow-ups'), run: () => openWork('followups'), kw: 'suivis follow relance engagements' },
+    { g: G.act, icon: 'check', label: t('À valider (tâches déléguées)', 'To review (delegated tasks)'), run: () => openWork('review'), kw: 'valider delegation review' },
+    { g: G.act, icon: 'bot', label: t('Déléguer une tâche', 'Delegate a task'), run: () => import('./delegate.js').then((m) => m.openDelegate()), kw: 'deleguer delegate tache' },
+    { g: G.act, icon: 'spark', label: t('Modèles', 'Templates'), run: () => import('./recipes.js').then((m) => m.openRecipes()), kw: 'modeles recettes templates recipes slash' },
+    { g: G.act, icon: 'mic', label: t('Enregistrer une réunion', 'Record a meeting'), run: () => import('./meeting.js').then((m) => m.openMeeting('meeting')), kw: 'reunion enregistrer transcription meeting mom' },
+    { g: G.act, icon: 'globe', label: t('Interprète FR ⇄ NL', 'Interpreter FR ⇄ NL'), run: () => import('./meeting.js').then((m) => m.openMeeting('interpret')), kw: 'interprete traduction neerlandais dutch' },
+    { g: G.act, icon: 'user', label: t('Mon assistant (profil, offres, néerlandais, Siri)', 'My assistant'), run: () => import('./assistant-panel.js').then((m) => m.openAssistantPanel('profile')), kw: 'profil assistant siri offres neerlandais' },
     { g: G.act, icon: 'file', label: t('Fiches clients', 'Client files'), run: () => openWork('fiches'), kw: 'fiches clients projets crm' },
     { g: G.act, icon: 'calendar', label: t('Briefing du lundi', 'Monday briefing'), run: () => openWork('briefing'), kw: 'briefing lundi semaine' },
     { g: G.act, icon: 'target', label: t('Recherche approfondie (prochain message)', 'Deep research (next message)'), run: () => { setResearch(true); promptInput.focus(); }, kw: 'research deep recherche' },

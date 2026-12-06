@@ -180,7 +180,7 @@ kbd {
 :is(.layout-sidebar, .layout-drawer) .sidebar-recents { order: 0; }
 :is(.layout-sidebar, .layout-drawer) #sessions-btn { order: 1; }
 :is(.layout-sidebar, .layout-drawer) .sidebar-section-nav { order: 2; }
-:is(.layout-sidebar, .layout-drawer) :is(.sidebar-section-work, #followups-btn, #fiches-btn) { order: 2; }
+:is(.layout-sidebar, .layout-drawer) :is(.sidebar-section-work, #review-btn, #followups-btn, #fiches-btn, #assistant-btn) { order: 2; }
 :is(.layout-sidebar, .layout-drawer) #settings-btn { order: 4; }
 :is(.layout-sidebar, .layout-drawer) .sidebar-usage { order: 8; }
 :is(.layout-sidebar, .layout-drawer) #perm-mode { order: 9; margin-top: 6px; width: 100%; max-width: none; font-family: var(--font-mono); font-size: 11.5px; }
@@ -615,3 +615,132 @@ kbd {
 .home-today-item { color: var(--text); padding-left: 25px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .home-today-head:hover, .home-today-item:hover { color: var(--accent); }
 .work-bar .scheduled-new-btn { white-space: nowrap; flex: none; }
+
+/* ── 1.10 — Assistant: simple mode, ✚ menu, replies, day board, delegation ── */
+/* Simple mode hides what only matters when working on the app itself */
+body.simple-mode :is(#perm-mode, .mode-pill, #composer-mode, #composer-project, .tool-call-name, .tool-call-input, #attach-btn, #roles-btn, #mail-btn, #skills-btn, #usage-btn, #team-btn) { display: none !important; }
+body.simple-mode .ctx-tokens:not(.ctx-warn):not(.ctx-danger) { display: none !important; }
+body.simple-mode .result-line:not(.task-notice) { display: none; }
+body.simple-mode .sessions-filter .mode-chip:not(.files-chip) { display: none; }
+body.simple-mode .topbar-title-mode { visibility: hidden; height: 0; }
+body.simple-mode .tool-call-body .copy-btn + .tool-call-result, body.simple-mode .tool-call-result { max-height: 160px; overflow: auto; }
+
+/* The shield as a labelled pill */
+.conf-btn { display: inline-flex; align-items: center; gap: 6px; width: auto !important; padding: 0 10px 0 8px !important; border-radius: 999px !important; }
+.conf-btn .conf-label { font-size: 12px; font-weight: 600; letter-spacing: .01em; }
+.conf-btn:not(.active) .conf-label { color: var(--text-muted); }
+.conf-btn.active { background: var(--accent-soft) !important; color: var(--accent); }
+@media (max-width: 699px) { .conf-btn .conf-label { display: none; } .conf-btn { padding: 0 !important; width: 38px !important; justify-content: center; } }
+
+/* ✚ menu: named actions first */
+.toolbox-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 2px 4px 8px; }
+.toolbox-action { display: flex; align-items: center; gap: 8px; text-align: left; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--border); background: transparent; color: var(--text); font-size: 13.5px; cursor: pointer; }
+.toolbox-action:hover { background: var(--accent-soft); border-color: var(--accent-ring); }
+.toolbox-action-ic { width: 20px; text-align: center; }
+.toolbox-menu { width: min(420px, calc(100vw - 20px)); }
+
+/* Under each reply */
+.reply-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.reply-act { border: 1px solid var(--border); background: transparent; color: var(--text-muted); border-radius: 999px; font-size: 12.5px; padding: 4px 11px; cursor: pointer; }
+.reply-act:hover { color: var(--text); border-color: var(--accent-ring); background: var(--accent-soft); }
+.reply-act.act-ready { color: var(--accent); border-color: var(--accent-ring); }
+.reply-feedback { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; }
+.reply-vote { border: 0; background: transparent; cursor: pointer; font-size: 15px; opacity: .55; padding: 2px 4px; }
+.reply-vote:hover { opacity: 1; }
+.reply-reason { border: 1px solid var(--border); background: transparent; color: var(--text-muted); border-radius: 999px; font-size: 12px; padding: 3px 9px; cursor: pointer; }
+.reply-reason:hover { border-color: var(--bad); color: var(--text); }
+.reply-thanks { font-size: 12px; color: var(--text-faint); }
+.bubble.streaming .reply-actions { display: none; }
+
+/* Reformuler bar */
+.rewrite-bar { position: fixed; z-index: 220; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: min(560px, calc(100vw - 16px)); padding: 6px; border-radius: 12px; background: var(--bg-elev); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg); }
+.rewrite-bar.hidden { display: none; }
+.rewrite-label { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); padding: 0 6px; }
+.rewrite-style { border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: 8px; font-size: 12.5px; padding: 4px 9px; cursor: pointer; }
+.rewrite-style:hover { background: var(--accent-soft); border-color: var(--accent-ring); }
+.rewrite-wait { font-size: 12.5px; color: var(--text-muted); padding: 4px 8px; }
+.rewrite-out { white-space: pre-wrap; font-size: 13.5px; color: var(--text); max-height: 40vh; overflow: auto; padding: 6px 8px; flex: 1 1 100%; }
+
+/* Sources cited in a reply */
+.source-chip { display: inline-block; margin: 0 2px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; line-height: 18px; border: 1px solid var(--accent-ring); color: var(--accent) !important; text-decoration: none !important; vertical-align: 1px; }
+.source-chip:hover { background: var(--accent-soft); }
+
+/* The day board (home) */
+.home-title { font-size: clamp(44px, 7vw, 80px); }
+.today-board { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 22px; }
+.today-card { border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px 10px; background: color-mix(in srgb, var(--bg-elev) 70%, transparent); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.today-card.today-next { grid-column: 1 / -1; border-color: var(--accent-ring); }
+.today-card-head { display: flex; align-items: center; gap: 7px; border: 0; background: transparent; color: var(--accent); font-family: var(--font-mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; padding: 2px 0 6px; cursor: pointer; text-align: left; }
+.today-card-head:disabled { cursor: default; }
+.today-card.late .today-card-head, .today-followups.late .today-card-head { color: var(--bad); }
+.today-line { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--text); font-size: 14px; padding: 5px 2px; border-radius: 6px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-line:hover { background: var(--hover); color: var(--accent); }
+.today-meeting { display: flex; align-items: center; gap: 10px; padding: 4px 2px; }
+.today-meeting-time { font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); flex: none; }
+.today-meeting-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.today-brief { white-space: pre-wrap; font-size: 13px; color: var(--text-muted); padding: 6px 8px; border-left: 2px solid var(--accent); margin: 2px 0 6px; }
+@media (max-width: 699px) { .today-board { grid-template-columns: 1fr; } }
+
+/* À valider: delegated tasks */
+.deleg-card { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 4px 2px 8px; display: flex; flex-direction: column; gap: 6px; }
+.deleg-card.s-review { border-color: var(--accent-ring); }
+.deleg-card.s-failed { border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.deleg-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.deleg-status { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-faint); flex: none; }
+.deleg-status.s-review { color: var(--accent); }
+.deleg-status.s-running { color: var(--warn); }
+.deleg-status.s-failed { color: var(--bad); }
+.deleg-progress { height: 5px; border-radius: 4px; background: var(--surface-3, var(--border)); overflow: hidden; }
+.deleg-progress i { display: block; height: 100%; background: var(--accent); transition: width .4s var(--ease); }
+.deleg-plan { margin: 0 0 0 18px; padding: 0; font-size: 12.5px; color: var(--text-muted); }
+.deleg-plan .p-completed { text-decoration: line-through; color: var(--text-faint); }
+.deleg-plan .p-in_progress { color: var(--accent); }
+.deleg-summary { font-size: 13.5px; line-height: 1.45; color: var(--text); }
+.deleg-files { display: flex; flex-wrap: wrap; gap: 6px; }
+.deleg-list-title { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint); margin-top: 2px; }
+.deleg-list ul { margin: 2px 0 0 18px; padding: 0; font-size: 13px; color: var(--text-muted); }
+.deleg-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.work-act.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+.deleg-rework { display: flex; flex-direction: column; gap: 6px; }
+.nav-badge.busy { background: var(--warn); }
+
+/* Mon assistant */
+.profile-form textarea { min-height: 64px; }
+.assist-say { font-style: italic; }
+.dutch-wrong { color: var(--bad); }
+.offer-status { max-width: 120px; font-size: 12px; }
+.settings-assistant { border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 12px; }
+.settings-section-title { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 6px 0 8px; }
+.trust-rule { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border); }
+.trust-label { font-size: 13.5px; color: var(--text); }
+.trust-desc { font-size: 12px; color: var(--text-faint); }
+.trust-decision { font-size: 12px; font-weight: 600; color: var(--ok); flex: none; }
+.trust-decision.ask { color: var(--warn); }
+
+/* Modèles, réunion */
+.recipes-card { width: min(620px, calc(100vw - 24px)); max-height: calc(var(--app-height, 100dvh) - 40px); display: flex; flex-direction: column; gap: 8px; }
+.recipes-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.recipes-hint { font-size: 12px; color: var(--text-faint); }
+.recipes-list { overflow-y: auto; min-height: 0; }
+.recipe-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; border: 0; background: transparent; text-align: left; cursor: pointer; color: var(--text); padding: 0; }
+.recipe-slug { font-family: var(--font-mono); font-size: 11.5px; color: var(--accent); }
+.meeting-card { width: min(640px, calc(100vw - 24px)); }
+.meeting-rec { color: var(--bad); font-family: var(--font-mono); font-size: 12.5px; margin-bottom: 6px; }
+.meeting-transcript { max-height: 38vh; min-height: 120px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 13.5px; line-height: 1.5; }
+.meeting-line { margin-bottom: 4px; }
+.meeting-heard { color: var(--text-faint); font-size: 12.5px; margin-top: 6px; }
+.meeting-said { color: var(--text); font-weight: 500; }
+
+/* Dossiers in the conversation list */
+.folder-chips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin-top: 6px; }
+.folder-chip { font-size: 12px; }
+
+/* 1.10: the day board makes the home taller than a phone screen — it scrolls,
+   starting at the top (safe centring keeps short content centred on a PC). */
+.home { overflow-y: auto; justify-content: safe center; pointer-events: auto; }
+@media (max-width: 699px) {
+  .home { justify-content: flex-start; padding-top: 14px; }
+  .home-mark { display: none; }
+  .home-title { font-size: clamp(36px, 11vw, 48px); }
+  .home-sub { margin: 4px 0 14px; }
+}

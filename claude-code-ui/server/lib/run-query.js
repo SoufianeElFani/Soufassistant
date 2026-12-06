@@ -44,6 +44,7 @@ import { modeOptions, normalizeMode, coworkWriteGuard, rememberSessionMode, sess
 import { workspaceRoot, activeProject, projectDir } from './workspace.js';
 import { internalTools } from './internal-tools.js';
 import { managerPrompt } from './manager.js';
+import { profilePrompt } from './assistant.js';
 import { disabledOverrides, discoverSkills, invocationName } from './skills.js';
 import { getAgent, agentFor, setSessionAgent, agentPrompt, agentSkillOverrides, agentsMessage } from './agents.js';
 import { knowledgePrompt } from './knowledge.js';
@@ -224,6 +225,8 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
     wrapup: brainstorm === 'wrapup' ? { text: '' } : null,
   };
   runtime.runs.set(key, run);
+  // Trust mode (trust.js): a Cowork project is part of where writes go ahead.
+  run.trustDirs = mo.coworkDir ? [mo.coworkDir] : [];
   runtime.activePermMode = run.permissionMode;
   const replyMessage = () => (run.title ? `Your reply is ready — ${run.title}` : 'Your reply is ready.');
 
@@ -277,6 +280,7 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
     brainstorm === 'on' ? brainstormPrompt(bankExcerpt(brainstormDir({ confidential }))) : '',
     brainstorm === 'wrapup' ? wrapupPrompt({ date: localDate(), confidential }) : '',
     voice || brainstorm ? '' : managerPrompt({ confidential: !!confidential }),
+    brainstorm === 'wrapup' ? '' : profilePrompt({ confidential: !!confidential }),
   ].filter(Boolean).join('\n\n');
   if (runResearch && runMode === 'chat') {
     // Chat has no file tools; research needs to write its report (fenced to the workspace).

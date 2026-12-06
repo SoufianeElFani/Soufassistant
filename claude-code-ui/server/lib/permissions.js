@@ -1,6 +1,6 @@
 /*
  * How a tool call gets approved: the /addon_configs guard, and the canUseTool
- * that backs the ask / acceptEdits / bypass / plan modes.
+ * that backs the ask / trust / acceptEdits / bypass / plan modes.
  *
  * Two mechanisms, deliberately. A PreToolUse *hook* is used for the
  * /addon_configs guard because it runs in **all** permission modes — including
@@ -18,6 +18,8 @@ import { runtime } from './state.js';
 import { broadcast } from './broadcast.js';
 import { askQuestion, formatQuestionDenial, askQuestionHook, pendingDialogs } from './dialogs.js';
 import { notify, clearAttention } from './notify.js';
+import { classify as trustClassify } from './trust.js';
+import { workspaceRoot } from './workspace.js';
 
 /**
  * Render the SDK's suggested permission rules into a short human label for the
@@ -162,6 +164,10 @@ export function makeCanUseTool(run = null) {
     if (toolName === IMAGE_TOOL) return Promise.resolve({ behavior: 'allow', updatedInput: input });
 
     const mode = run ? run.permissionMode : runtime.activePermMode;
+    // Trust (1.10, trust.js): reads and workspace writes go ahead, actions are asked.
+    if (mode === 'trust' && trustClassify(toolName, input, { workspace: workspaceRoot(), extra: run?.trustDirs || [] }) === 'allow') {
+      return Promise.resolve({ behavior: 'allow', updatedInput: input });
+    }
     if (mode === 'bypass' || (mode === 'acceptEdits' && EDIT_TOOLS.has(toolName))) {
       return Promise.resolve({ behavior: 'allow', updatedInput: input });
     }

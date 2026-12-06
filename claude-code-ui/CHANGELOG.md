@@ -1,3 +1,57 @@
+## 1.10.0
+**From a chat tool to an assistant: you delegate, it works on its own, and it comes back to you only to validate or decide.**
+
+**Délégation and « À valider »**
+- *✚ › Déléguer une tâche* takes a brief and an optional deadline. The assistant works on its own, in the background, on its own conversation.
+- It keeps a plan you can follow (progress bar, step in progress) and asks nothing: it takes the most reasonable assumption and notes it.
+- It never sends, publishes, deletes or acts on the house. Anything like that ends up in « Points à trancher ».
+- The result arrives in *Travail › À valider* with a summary, the deliverables (open in the viewer), the assumptions it made and the points to decide. You *Valider*, *Corriger* (your comment resumes the same work) or open the conversation.
+- A notification tells you when it is ready. Two tasks run at once and the others wait their turn.
+
+**Confiance, the new default permission mode**
+- Three plain rules replace a prompt per tool. Reading (files, the house, the web) always goes ahead. Creating and changing files in the workspace always goes ahead, and can be undone from Changes. Sending, publishing, deleting or acting on the house (ha-tools call / reload, rm, git push, WhatsApp…) always asks first.
+- The rules are shown in Settings. A stored « Ask » becomes « Confiance » once.
+
+**A simpler interface**
+- *Mode simple* is on by default. It hides token counters, tool names in capitals, raw commands, the model and permission pickers, and the Chat / Code / Cowork pill. Turn on *Mode expert* in Settings to see them all again.
+- The message box keeps only ✚, the confidential pill and dictation. ✚ holds named actions: attach, mail, delegate, record a meeting, FR ⇄ NL interpreter, prepare a meeting, templates, roles.
+- The shield is now a labelled pill: « Confidentiel » or « Ouvert ».
+
+**Aujourd'hui, the home screen as a day board**
+- *Next steps*: up to three concrete actions, such as « Valider … » or « Relancer Personne-41 (50 000 €, 5 j de retard) ».
+- What is waiting for you in À valider, the delegated tasks in progress, the follow-ups that are overdue or due today.
+- With Google Calendar connected, the day's meetings, each with a brief.
+- Then the quick actions: mail, delegate, record or prepare a meeting, presentation, house.
+
+**Replies that lead somewhere**
+- Under every reply: *Copier*, *Copier la réponse prête* (the mail ready to send), *Créer les suivis*, *En deck Equans*, *En offre Word*, *Vérifier avant envoi* (a quality check: Arial, no signed footer, figures consistent across the deck, offer and Excel, no real names in a pseudonymised version, spelling, nothing left to fill in), *Plus court* and *Approfondir*.
+- 👍 / 👎 with a reason (too long, wrong tone, inexact, too vague). The same reason given three times becomes a standing preference.
+- **Reformuler**: select text in a reply or in the message box to get *Plus diplomate · Plus ferme · Plus court · C-level · NL · EN · FR*. In the box, the text is replaced in place. In a confidential conversation, names are masked before and revealed after.
+- **Sources**: when a reply relies on a fiche, a follow-up or a workspace file, it cites it, and the citation opens the file.
+
+**Modèles**
+- Type « / » to get your templates, or open *✚ › Modèles*.
+- The list starts with Compte rendu (MoM), Relance, Challenger une offre, Go / No-Go marché, Message à mon N+2, Point avec mon N+1, Arguments ligne par ligne and Relevé du compteur gaz.
+- You can add, edit or delete templates, or save the message you are typing as a new one.
+
+**Mon assistant**, a new entry under Travail
+- *Profil*, « Ce que je sais de toi »: role, team, managers and the tone for each, active clients, writing style, rules. It is used in every reply, masked in confidential conversations. *Proposer un brouillon* writes a first version from the memory, the roles and your instructions.
+- *Offres*: the memory of your offers (lots, hours, rates, status, client feedback, win rate). For a new quote, Claude compares it with this history and points out gaps.
+- *Néerlandais*: when you write Dutch, Claude adds « 🇳🇱 À retenir » and saves the corrections in a notebook. *Quiz* builds a quiz from it.
+- *Siri*: one button installs Soufassistant in Home Assistant's Assist, so it works from Siri, the Apple Watch, CarPlay and the HA app, without WhatsApp or Meta. Say « Soufassistant, qu'est-ce que j'ai en retard ? », « Note : Tom doit m'envoyer le devis jeudi » or « Compteur gaz 1690,52 ». It answers out loud in one to three sentences.
+
+**Meetings**
+- *✚ › Enregistrer une réunion*: the phone listens, Whisper transcribes on your box in 30-second chunks, and nothing leaves the house. At the end you get the minutes, the actions as follow-ups, an updated client fiche and the recap mail.
+- *Interprète FR ⇄ NL*: at each pause, the sentence is transcribed, translated and read out in the other language.
+- With Google Calendar connected, a brief is pushed 30 minutes before each meeting: who, context, open points, three questions, the goal.
+
+**Dossiers**
+- Each conversation is filed under its client, project or a category (Maison, Soufassistant, Travail, Perso) when it gets its short title.
+- The conversation list filters by dossier, and *⋯ › Dossier…* changes it.
+
+**Compteur gaz**
+- Send a photo of the dial, or say the reading to Siri. Claude reads it and resets `input_number.gaz_index_compteur`. A reading too far from the current index is refused.
+
 ## 1.9.1
 **A manager's assistant: mails triaged in one paste, follow-ups that come back on their own, client files, a Monday briefing. The app also opens fast and shows each step in plain words.**
 

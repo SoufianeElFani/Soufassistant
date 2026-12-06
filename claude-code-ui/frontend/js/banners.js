@@ -115,7 +115,12 @@ export function refreshBgTasksStrip() {
 // Restore + persist the permission mode so it survives navigating away. The
 // app's default_permission_mode (sent as a 'config' message) fills in when
 // the user hasn't chosen one yet.
-permModeSelect.value = localStorage.getItem('permMode') || 'ask';
+// 1.10: "Ask" was the old default, not a choice — move it to the new "Confiance" once.
+if (!localStorage.getItem('permTrustMigrated')) {
+  if (localStorage.getItem('permMode') === 'ask') localStorage.setItem('permMode', 'trust');
+  localStorage.setItem('permTrustMigrated', '1');
+}
+permModeSelect.value = localStorage.getItem('permMode') || 'trust';
 permModeSelect.onchange = () => {
   localStorage.setItem('permMode', permModeSelect.value);
   // Apply the change to an in-progress run immediately, not just the next prompt.

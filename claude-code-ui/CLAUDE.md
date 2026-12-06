@@ -71,7 +71,13 @@ loads the persisted state, and listens. Everything with behaviour lives in
 | `whatsapp.js`, `whatsapp-relay.js`, `whatsapp-bridge.js`, `whatsapp-policy.js`, `whatsapp-web.js` | the assistant over WhatsApp: settings and Graph API, the Home Assistant relay, the conversations, the per-profile tool policy, the linked-device sidecar (see **WhatsApp** below) |
 | `memory-review.js` | every few turns, a forked unattended pass saves what a conversation taught into the auto-memory |
 | `followups.js`, `client-files.js`, `manager.js` | the manager's toolkit: Suivis (engagements, daily reminder), Fiches clients (Markdown per client in `Confidentiel/Fiches`), the `followup_*` / `client_file_*` tools, the ✉ Mail rules and the Monday briefing preset (see "Manager toolkit" below) |
-| `auto-titles.js` | short conversation titles from a throwaway Haiku call after the first reply, plus a background pass over the 40 most recent |
+| `auto-titles.js` | short conversation titles and their dossier (client, project, Maison / Soufassistant / Travail / Perso) from a throwaway Haiku call after the first reply, plus a background pass over the 40 most recent |
+| `trust.js` | the « Confiance » permission mode: read / write-in-workspace allowed, act asked (`classify`) |
+| `assistant.js` | templates (recipes), the profile « Ce que je sais de toi », 👍/👎 feedback and learned preferences, `rewrite` (Reformuler), `quick()` one-shot model calls |
+| `delegations.js` | delegated tasks: unattended runs with a plan, « À valider » review (`parseReview`), rework by resuming the session |
+| `memoirs.js` | the offers memory and the Dutch notebook |
+| `meetings.js` | the day's Google Calendar meetings and briefs 30 min before |
+| `assist.js` | Soufassistant in HA Assist (package with rest_command + conversation automation, `/assist`), and the gas meter tool |
 
 Rules that keep it readable: **no top-level side effects** beyond pure
 constants (the composition root does the starting); anything genuinely shared
@@ -1406,6 +1412,43 @@ The jobs a manager uses the app for most (triage a mail, keep track of who owes 
 - **Language (`frontend/js/i18n.js`).** `t(fr, en)` follows `navigator.language`. The browser tests run in English, so assertions keep English strings. `LOCALE` gives 24-hour times in French.
 - **Sidebar.** `work.js` adds the *Travail* heading with *Suivis* (badge: overdue + today, red when overdue) and *Fiches clients*. The section is placed with flex `order: 2` before *Outils*. `.nav-item.hidden` really hides: *Tâches* while empty, and *Équipe* while the roster is empty.
 - Tests: `unit/manager.test.mjs`, `integration/followups.test.mjs`, `browser/work.test.mjs`.
+
+## Assistant layer (1.10)
+
+The point of 1.10 is that the user delegates and validates instead of watching every step.
+
+- **Trust mode (`trust.js`, `permissions.js`).** `permissionMode: 'trust'` is the default: `DEFAULT_PERMISSION_MODE`, `config.yaml`, and a one-time front migration of a stored `ask`. `classify(tool, input, { workspace, extra })` decides:
+  - read tools and the app's own safe MCP tools are `allow`;
+  - file tools are `allow` inside the workspace, `/tmp` or the Cowork project (`run.trustDirs`), otherwise `ask`;
+  - Bash is `ask` when any `ACT_SHELL` pattern matches (ha-tools call / reload / lovelace save, rm / mv / chmod, git push, package installs, curl POST, sudo, rclone…) or when a `>` / `tee` target lies outside those roots;
+  - anything unknown is `ask`.
+
+  Deliberately pattern-based: it is a convenience on top of the same canUseTool prompt, not a sandbox.
+- **Delegation (`delegations.js`).** A `prompt` with `delegate: true` (built by `delegate.js` → `toolbox.setDelegate` → composer) goes through the same masking and attachment handling, then `delegations.start()` instead of `runQuery`.
+  - **How a task runs.** Each task is its own `query()`: preset prompt + `DELEGATE_PROMPT` + manager + profile (+ confidential prompt and strict guard). `delegatedCanUseTool` applies the trust rules and denies `ask` outcomes and questions with a message that puts them under « Points à trancher » or « Hypothèses prises ».
+  - **What is tracked.** TodoWrite inputs become `plan`; `steps` and `lastStep` come from tool uses. Updates are broadcast as `delegations`, at most every 1.5 s.
+  - **The review.** The final text goes through `parseReview()` (`## À valider` block). Then `notify('delegation')`.
+  - **Rework.** It resumes `sessionId` with the comment.
+  - **Limits.** `MAX_PARALLEL` = 2, with a queue. Tasks still running at start-up are marked failed (« relance-la »).
+  - **WS messages.** `delegation_started`, `delegation_approve`, `delegation_rework`, `delegation_cancel`, `delegation_delete`.
+- **Profile, templates, feedback (`assistant.js`).** Stored in `/data/assistant.json`.
+  - `profilePrompt({ confidential })` is appended to every non-wrap-up run; it is masked when the run is confidential. `learned()` turns a 👎 reason given ≥ 3 times among the last 30 votes into a wish (« plus court »).
+  - Templates are `{ slug, name, text, cat }`, seeded with `SEED_RECIPES`. `commands.js` lists them first under « / », and `useRecipe` selects the first « … ».
+  - `/api/rewrite` runs `rewrite({ text, style, confidential })`, a one-shot Sonnet call with no tools that masks and reveals around the call.
+  - `profile_autofill` drafts the profile from the memory, the roles and CLAUDE.md. Nothing is saved until the user saves.
+- **Replies (`reply-actions.js`).** `attachReplyActions()` runs from `appendResultLine` (live), `attachAllReplyActions()` after `renderHistory`. `actionsFor(md)` adds *ready* when there is a ```text block, and *qa* when a .pptx / .docx / .xlsx is named. The actions send fixed prompts through the composer. The QA checklist and the citation rule `[source : rel/path]` live in `managerPrompt()`, and `links.js linkifySources()` makes the citations chips.
+- **Simple / expert (`experience.js`).** `body.simple-mode` (the default) hides the technical UI via CSS (theme.css « 1.10 » block). In simple mode, a chat-mode conversation switches to Code. The Settings get an Assistant block (expert switch, trust rules) and French labels.
+- **Day board (`shell.js` renderHome).** Cards: `suggestions()` (review → late follow-ups → a meeting without a brief, max 3), À valider, En cours, Réunions (`meetings` message), Suivis. Then the quick actions.
+- **Mon assistant (`assistant-panel.js`).** Tabs Profil / Offres / Néerlandais / Siri. Offers and Dutch come from `memoirs.js` via the `offer_save`, `offer_search` and `dutch_note` tools (manager tools, allowed). WS `memoirs` carries them, along with `offer_status` / `offer_delete` / `dutch_delete`.
+- **Assist (`assist.js`).** *Installer* writes `/config/packages/soufassistant_assist.yaml`: `rest_command.soufassistant_assist` → `<app>/assist` with `X-Soufassistant-Token`, plus a conversation-trigger automation that uses `set_conversation_response`. It then reloads rest_command and automation.
+  - `/assist` checks the token (timing-safe) and runs one short query: Sonnet, max 8 turns, manager + `gas_meter_set` tools, read tools, `delegatedCanUseTool` (so no house actions). It speaks in 1–3 sentences, and resumes the same session within 10 minutes.
+  - `gas_meter_set` refuses a value outside −5 / +200 m³ of the current index (`plausible`).
+- **Meetings (`meetings.js`, `meeting.js`).**
+  - **Day view and briefs.** With Google connected, `tick()` every 5 min fetches the day's events (`google.eventsBetween`) and writes a brief `BRIEF_BEFORE_MIN` (30) before each one: `quick()` over the related follow-ups and fiches (`related()`), all masked. It is pushed with `notify('meeting')`. `meeting_brief` writes it on demand.
+  - **Recording.** The front records the microphone (ScriptProcessor) and sends 16 kHz PCM to `/api/stt` every `CHUNK_S` (30) s, one chunk at a time. *Terminer* sends the transcript with the MoM instructions through the composer.
+  - **Interpreter.** Energy VAD (pause ≥ 0.9 s after ≥ 0.6 s of speech, or 15 s) → STT in the source language → `/api/rewrite` (style nl / fr) → `/api/tts`.
+- **Dossiers.** `auto-titles.js` asks for `{ title, dossier }`. `parseNaming()` maps the dossier onto known fiches, the categories or a pseudonym, and falls back to Travail. The dossier is stored in `session-meta.json` `folders`, shown as `folder` in `decoratedSessions()`, filtered as chips in the Sessions panel, and set with `session_folder`.
+- Tests: `unit/trust.test.mjs`, `unit/assistant.test.mjs`, `integration/assistant.test.mjs`, `browser/assistant.test.mjs`.
 
 ## Memory review and recall
 

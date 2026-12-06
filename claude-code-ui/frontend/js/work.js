@@ -100,6 +100,7 @@ function navEntry(id, iconName, label) {
 }
 const followupsBtn = navEntry('followups-btn', 'tasks', t('Suivis', 'Follow-ups'));
 const fichesBtn = navEntry('fiches-btn', 'file', t('Fiches clients', 'Client files'));
+const reviewBtn = navEntry('review-btn', 'check', t('À valider', 'To review'));
 const workSection = el('div', 'sidebar-section sidebar-section-work', t('Travail', 'Work'));
 // Once the shell has laid out the sidebar (shell.js adds the "Outils" heading):
 // "Travail" goes right above it, so the manager's tools come first.
@@ -107,12 +108,24 @@ function place() {
   if (!headerRight) return;
   const tools = headerRight.querySelector('.sidebar-section-nav');
   headerRight.insertBefore(workSection, tools || document.getElementById('tasks-btn'));
-  workSection.after(followupsBtn, fichesBtn);
+  workSection.after(reviewBtn, followupsBtn, fichesBtn);
 }
 place();
 setTimeout(place, 0);
 
+function renderReviewBadge() {
+  const ds = S.delegations || [];
+  const n = ds.filter((d) => d.status === 'review').length;
+  const busy = ds.filter((d) => d.status === 'running' || d.status === 'queued').length;
+  const badge = reviewBtn.querySelector('.nav-badge');
+  badge.textContent = n ? String(n) : busy ? '…' : '';
+  badge.classList.toggle('hidden', !n && !busy);
+  badge.classList.toggle('busy', !n && busy > 0);
+  reviewBtn.title = t(`À valider : ${n} · en cours : ${busy}`, `To review: ${n} · running: ${busy}`);
+}
+
 function renderBadge() {
+  renderReviewBadge();
   const c = counts();
   const n = c.overdue + c.today;
   const badge = followupsBtn.querySelector('.nav-badge');
@@ -141,7 +154,7 @@ let showDone = false;
 
 function renderTabs() {
   tabs.innerHTML = '';
-  for (const [id, label] of [['followups', t('Suivis', 'Follow-ups')], ['fiches', t('Fiches', 'Files')], ['briefing', 'Briefing']]) {
+  for (const [id, label] of [['review', t('À valider', 'To review')], ['followups', t('Suivis', 'Follow-ups')], ['fiches', t('Fiches', 'Files')], ['briefing', 'Briefing']]) {
     const b = btn(`seg-btn${tab === id ? ' active' : ''}`, label);
     b.onclick = (e) => { e.stopPropagation(); tab = id; editing = null; render(); };
     tabs.appendChild(b);
@@ -150,12 +163,15 @@ function renderTabs() {
 
 export function render() {
   renderBadge();
-  followupsBtn.classList.toggle('active', !panel.classList.contains('hidden') && tab !== 'fiches');
-  fichesBtn.classList.toggle('active', !panel.classList.contains('hidden') && tab === 'fiches');
+  const open = !panel.classList.contains('hidden');
+  followupsBtn.classList.toggle('active', open && (tab === 'followups' || tab === 'briefing'));
+  fichesBtn.classList.toggle('active', open && tab === 'fiches');
+  reviewBtn.classList.toggle('active', open && tab === 'review');
   if (panel.classList.contains('hidden')) return;
   renderTabs();
   body.innerHTML = '';
   if (tab === 'followups') renderFollowups();
+  else if (tab === 'review') renderReview();
   else if (tab === 'fiches') renderFiches();
   else renderBriefing();
 }
@@ -283,6 +299,115 @@ function form(x) {
   return f;
 }
 
+// ── À valider: delegated tasks (server: delegations.js) ────────────────────
+const STATUS = { queued: t('En attente', 'Queued'), running: t('En cours', 'Running'), review: t('À valider', 'To review'), approved: t('Validée', 'Approved'), failed: t('Échouée', 'Failed') };
+let reworking = null;
+
+function list(title, items) {
+  if (!items?.length) return null;
+  const box = el('div', 'deleg-list');
+  box.appendChild(el('div', 'deleg-list-title', title));
+  const ul = el('ul');
+  for (const x of items) ul.appendChild(el('li', null, reveal(x)));
+  box.appendChild(ul);
+  return box;
+}
+
+function renderReview() {
+  const ds = S.delegations || [];
+  const bar = el('div', 'work-bar');
+  bar.appendChild(el('span', 'work-intro', t('Ce que tu as délégué : le résultat à valider, et ce qui avance.', 'What you delegated: results to review and work in progress.')));
+  const add = btn('scheduled-new-btn', t('+ Déléguer', '+ Delegate'));
+  add.onclick = (e) => { e.stopPropagation(); closeWork(); import('./delegate.js').then((m) => m.openDelegate()); };
+  bar.appendChild(add);
+  body.appendChild(bar);
+  if (!ds.length) {
+    body.appendChild(el('div', 'work-empty', t('Rien de délégué pour l\'instant. ✚ › Déléguer une tâche : « Prépare l\'offre pour Client-B pour jeudi ».', 'Nothing delegated yet.')));
+    return;
+  }
+  const groups = [['review', t('À valider', 'To review')], ['running', t('En cours', 'Running')], ['queued', t('En attente', 'Queued')], ['failed', t('Échouées', 'Failed')], ['approved', t('Validées', 'Approved')]];
+  for (const [st, label] of groups) {
+    const rows = ds.filter((d) => d.status === st).slice(0, st === 'approved' ? 8 : 50);
+    if (!rows.length) continue;
+    body.appendChild(el('div', `work-group work-group-${st === 'review' ? 'today' : st === 'failed' ? 'overdue' : 'later'}`, `${label} · ${rows.length}`));
+    for (const d of rows) body.appendChild(delegationCard(d));
+  }
+}
+
+function delegationCard(d) {
+  const c = el('div', `deleg-card s-${d.status}`);
+  const head = el('div', 'deleg-head');
+  head.append(el('span', 'work-title', reveal(d.title)), el('span', `deleg-status s-${d.status}`, STATUS[d.status] || d.status));
+  c.appendChild(head);
+  const meta = [];
+  if (d.deadline) meta.push(`${t('pour', 'due')} ${dueText(d.deadline)}`);
+  if (d.confidential) meta.push('🔒');
+  if (d.steps) meta.push(t(`${d.steps} étapes`, `${d.steps} steps`));
+  if (meta.length) c.appendChild(el('div', 'work-meta', meta.join(' · ')));
+  if (d.status === 'running' || d.status === 'queued') {
+    const done = (d.plan || []).filter((p) => p.status === 'completed').length;
+    const total = (d.plan || []).length;
+    const prog = el('div', 'deleg-progress');
+    const fill = el('i');
+    fill.style.width = `${total ? Math.round((done / total) * 100) : 8}%`;
+    prog.appendChild(fill);
+    c.appendChild(prog);
+    const now = (d.plan || []).find((p) => p.status === 'in_progress')?.content || d.lastStep;
+    if (now) c.appendChild(el('div', 'work-note', `${total ? `${done}/${total} · ` : ''}${reveal(now)}`));
+    if (total) {
+      const plan = el('ol', 'deleg-plan');
+      for (const p of d.plan) plan.appendChild(el('li', `p-${p.status}`, reveal(p.content)));
+      c.appendChild(plan);
+    }
+  }
+  if (d.review) {
+    if (d.review.summary) c.appendChild(el('div', 'deleg-summary', reveal(d.review.summary)));
+    if (d.review.deliverables?.length) {
+      const files = el('div', 'deleg-files');
+      for (const f of d.review.deliverables) {
+        const path = f.replace(/^.*?([^\s`]+\.[a-z0-9]{2,5}).*$/i, '$1');
+        const b = btn('ws-chip', `↗ ${path.split('/').pop()}`, path);
+        b.onclick = (e) => { e.stopPropagation(); closeWork(); openArtifact(path, path.split('.').pop().toLowerCase()); };
+        files.appendChild(b);
+      }
+      c.appendChild(files);
+    }
+    for (const x of [list(t('Hypothèses prises', 'Assumptions'), d.review.assumptions), list(t('Points à trancher', 'To decide'), d.review.decisions)]) if (x) c.appendChild(x);
+  }
+  if (d.error) c.appendChild(el('div', 'tool-call-why', d.error));
+  const acts = el('div', 'deleg-actions');
+  const act = (label, cls, fn, title) => { const b = btn(`work-act ${cls || ''}`, label, title); b.onclick = (e) => { e.stopPropagation(); fn(); }; acts.appendChild(b); };
+  if (d.status === 'review') {
+    act(t('✓ Valider', '✓ Approve'), 'primary', () => send({ type: 'delegation_approve', id: d.id }));
+    act(t('Corriger…', 'Correct…'), '', () => { reworking = d.id; render(); });
+  }
+  if (d.status === 'failed') act(t('Relancer', 'Retry'), '', () => send({ type: 'delegation_rework', id: d.id, comment: t('Reprends et termine la tâche.', 'Resume and finish the task.') }));
+  if (d.status === 'running' || d.status === 'queued') act(t('Arrêter', 'Stop'), '', () => send({ type: 'delegation_cancel', id: d.id }));
+  if (d.sessionId && (S.sessions || []).some((s) => s.id === d.sessionId)) act(t('Voir le détail', 'Open'), '', () => { closeWork(); switchTo(d.sessionId); });
+  if (['approved', 'failed'].includes(d.status)) act('✕', 'icon', async () => {
+    if (await confirmAction({ title: t('Retirer cette tâche ?', 'Remove this task?'), body: reveal(d.title), confirm: t('Retirer', 'Remove'), cancel: t('Garder', 'Keep') })) send({ type: 'delegation_delete', id: d.id });
+  }, t('Retirer', 'Remove'));
+  c.appendChild(acts);
+  if (reworking === d.id) {
+    const f = el('form', 'deleg-rework');
+    const ta = el('textarea', 'scheduled-form-textarea');
+    ta.rows = 3;
+    ta.placeholder = t('Ce qu\'il faut corriger ou compléter…', 'What to correct or add…');
+    const ok = btn('btn btn-allow', t('Renvoyer', 'Send back'));
+    ok.type = 'submit';
+    const no = btn('btn btn-deny', t('Annuler', 'Cancel'));
+    no.onclick = (e) => { e.stopPropagation(); reworking = null; render(); };
+    const row = el('div', 'scheduled-form-actions');
+    row.append(no, ok);
+    f.append(ta, row);
+    f.onclick = (e) => e.stopPropagation();
+    f.onsubmit = (e) => { e.preventDefault(); if (!ta.value.trim()) return; send({ type: 'delegation_rework', id: d.id, comment: ta.value.trim() }); reworking = null; render(); };
+    c.appendChild(f);
+    setTimeout(() => ta.focus(), 0);
+  }
+  return c;
+}
+
 function renderFiches() {
   const files = S.clientFiles || [];
   const intro = el('div', 'work-intro', t(
@@ -362,9 +487,13 @@ fichesBtn.onclick = (e) => {
   e.stopPropagation();
   if (!panel.classList.contains('hidden') && tab === 'fiches') closeWork(); else openWork('fiches');
 };
+reviewBtn.onclick = (e) => {
+  e.stopPropagation();
+  if (!panel.classList.contains('hidden') && tab === 'review') closeWork(); else openWork('review');
+};
 document.addEventListener('click', (e) => {
   if (panel.classList.contains('hidden') || !e.target.isConnected) return;
-  if (panel.contains(e.target) || followupsBtn.contains(e.target) || fichesBtn.contains(e.target)) return;
+  if (panel.contains(e.target) || followupsBtn.contains(e.target) || fichesBtn.contains(e.target) || reviewBtn.contains(e.target)) return;
   closeWork();
 });
 registerPanel(panel, closeWork);
@@ -387,3 +516,12 @@ export function followupError(message) {
   showToast(message, { kind: 'warn' });
 }
 export function scheduledChanged() { if (tab === 'briefing') render(); }
+export function applyDelegations(items) {
+  S.delegations = Array.isArray(items) ? items : [];
+  if (reworking || editing) renderBadge(); else render();
+  document.dispatchEvent(new CustomEvent('followups-changed'));
+}
+/** A task was just delegated from the composer. */
+export function delegated() {
+  showToast(t('Tâche déléguée : je te préviens quand elle est prête à valider.', 'Task delegated: you will be told when it is ready to review.'), { action: { label: t('Suivre', 'Follow'), fn: () => openWork('review') } });
+}

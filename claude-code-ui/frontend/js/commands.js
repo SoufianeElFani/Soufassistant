@@ -30,7 +30,9 @@ export function allCommands() {
   const plugin = S.pluginCommands
     .filter((c) => !UI_COMMANDS.some((u) => u.name === c))
     .map((c) => ({ name: c, desc: '', ui: false }));
-  return [...UI_COMMANDS, ...plugin];
+  // 1.10: the user's templates (recipes.js) come first — they are what "/" is for now.
+  const recipes = (S.recipes || []).map((r) => ({ name: r.slug, desc: r.name, recipe: r }));
+  return [...recipes, ...UI_COMMANDS, ...plugin.filter((p) => !recipes.some((r) => r.name === p.name))];
 }
 
 export const SEND_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>`;
@@ -91,7 +93,7 @@ export function renderCmdMenu() {
     if (!c.ui) {
       const tag = document.createElement('span');
       tag.className = 'cmd-item-tag';
-      tag.textContent = 'plugin';
+      tag.textContent = c.recipe ? 'modèle' : 'plugin';
       item.appendChild(tag);
     }
 
@@ -120,6 +122,10 @@ export function completeFromMenu(i) {
   const c = menuItems[i];
   if (!c) return;
   hideCmdMenu();
+  if (c.recipe) {
+    import('./recipes.js').then((m) => { m.useRecipe(c.recipe); resizeTextarea(); updateSendBtn(); });
+    return;
+  }
   if (c.ui) {
     // UI commands run immediately on selection
     runUiCommand(c.name);

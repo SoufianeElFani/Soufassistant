@@ -36,7 +36,7 @@ describe('manager panel and readable steps', { skip: executablePath ? false : 'n
     browser = await puppeteer.launch({ executablePath, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
     page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 860 });
-    await page.evaluateOnNewDocument(() => { try { localStorage.setItem('confidential', JSON.stringify({ code: false, cowork: false, chat: false })); } catch { /* sandboxed */ } });
+    await page.evaluateOnNewDocument(() => { try { localStorage.setItem('expertMode', 'on'); localStorage.setItem('permTrustMigrated', '1'); if (!localStorage.getItem('permMode')) localStorage.setItem('permMode', 'ask'); localStorage.setItem('confidential', JSON.stringify({ code: false, cowork: false, chat: false })); } catch { /* sandboxed */ } });
     errors = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(String(e)));

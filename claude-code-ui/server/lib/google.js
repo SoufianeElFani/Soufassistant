@@ -212,3 +212,14 @@ export function googleTools() {
 }
 
 export const googleConfigured = () => existsSync(FILE());
+
+/** Events of the primary calendar between two instants (1.10: the day view and meeting briefs). */
+export async function eventsBetween(from, to) {
+  const q = new URLSearchParams({ timeMin: new Date(from).toISOString(), timeMax: new Date(to).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '50' });
+  const r = await api(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${q}`);
+  return (r.items || []).filter((e) => e.status !== 'cancelled').map((e) => ({
+    id: e.id, title: e.summary || '(sans titre)', start: e.start?.dateTime || e.start?.date, end: e.end?.dateTime || e.end?.date,
+    allDay: !e.start?.dateTime, location: e.location || '', attendees: (e.attendees || []).map((a) => a.displayName || a.email).slice(0, 20),
+    description: String(e.description || '').slice(0, 1500),
+  }));
+}

@@ -65,6 +65,8 @@ import * as scheduler from './lib/scheduler.js';
 import * as team from './lib/team.js';
 import * as followups from './lib/followups.js';
 import * as autoTitles from './lib/auto-titles.js';
+import * as meetings from './lib/meetings.js';
+import { registerAssistRoutes } from './lib/assist.js';
 import { refreshHaLinks } from './lib/ha-links.js';
 import { registerDiagRoutes } from './lib/diag.js';
 import { transcribe, sttAvailable } from './lib/stt.js';
@@ -159,6 +161,7 @@ app.post('/api/workspace-binary', express.raw({ type: 'application/octet-stream'
 });
 
 registerHubRoutes(app);
+registerAssistRoutes(app, express);
 // WhatsApp (whatsapp-bridge.js): Meta's webhook, relayed by Home Assistant, and Hub › WhatsApp.
 registerWhatsAppRoutes(app);
 
@@ -340,6 +343,7 @@ planUsage.startPolling();  // plan limits for the Usage panel while a tab is ope
 autoContinue.rearmOnBoot();
 scheduler.start();
 followups.start();
+meetings.start();
 // Name the recent conversations still titled by their first message, once things have settled.
 setTimeout(() => autoTitles.backfill(), 30000).unref?.();
 startHub();

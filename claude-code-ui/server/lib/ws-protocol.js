@@ -25,6 +25,10 @@ import { taskState } from './tasks.js';
 import * as scheduler from './scheduler.js';
 import * as team from './team.js';
 import * as followups from './followups.js';
+import * as assistant from './assistant.js';
+import * as delegations from './delegations.js';
+import * as meetings from './meetings.js';
+import * as memoirs from './memoirs.js';
 import * as clientFiles from './client-files.js';
 import { findBriefing, BRIEFING_NAME, BRIEFING_CRON, BRIEFING_PROMPT } from './manager.js';
 import { planUsage, refreshPlanUsage } from './plan-usage.js';
@@ -70,6 +74,11 @@ function greet(ws) {
   send(ws, { type: 'scheduled_tasks', tasks: scheduler.list() });
   send(ws, { type: 'team_members', members: team.list() });
   send(ws, followups.message());
+  send(ws, assistant.recipesMessage());
+  send(ws, delegations.message());
+  send(ws, meetings.message());
+  send(ws, memoirs.message());
+  send(ws, assistant.profileMessage());
   send(ws, { type: 'client_files', files: clientFiles.list() });
 
   // Workspace (root, projects, sync status) and each conversation's last mode.
@@ -198,6 +207,11 @@ const handlers = {
   session_rename(_ws, msg) {
     if (typeof msg.id !== 'string') return;
     sessionTools.renameSession(msg.id, msg.title);
+    broadcastSessions();
+  },
+  session_folder(_ws, msg) {
+    if (typeof msg.id !== 'string') return;
+    sessionTools.setFolder(msg.id, msg.folder);
     broadcastSessions();
   },
   session_pin(_ws, msg) {
@@ -342,6 +356,14 @@ const handlers = {
     if (saved.length) msg.text = describeAttachments(msg.text, saved);
     delete msg.attachments;   // do not carry the base64 payload any further
     if (vault.listEntities().length !== before) broadcast({ type: 'vault_map', map: vault.revealMap() });
+    // A delegated task (delegations.js): its own unattended run, not this conversation.
+    if (msg.delegate) {
+      try {
+        const d = delegations.start({ text: msg.text, title: msg.delegateTitle, deadline: msg.deadline, confidential: !!msg.confidential });
+        send(ws, { type: 'delegation_started', item: d });
+      } catch (e) { send(ws, { type: 'followup_error', message: e.message }); }
+      return;
+    }
     runQuery(ws, msg);
   },
 
@@ -497,6 +519,33 @@ const handlers = {
   followup_delete(_ws, msg) {
     followups.remove(msg.id);
   },
+  // ── The personal assistant (assistant.js) ──
+  recipe_save(ws, msg) {
+    try { assistant.saveRecipe(msg.recipe || {}); } catch (e) { send(ws, { type: 'followup_error', message: e.message }); }
+  },
+  recipe_delete(_ws, msg) { assistant.deleteRecipe(msg.id); },
+  profile_save(ws, msg) {
+    try { assistant.saveProfile(msg.profile || {}); } catch (e) { send(ws, { type: 'followup_error', message: e.message }); }
+  },
+  feedback(ws, msg) {
+    try { assistant.addFeedback(msg); } catch (e) { send(ws, { type: 'followup_error', message: e.message }); }
+  },
+
+  // ── Délégation (delegations.js) ──
+  delegation_approve(ws, msg) { try { delegations.approve(msg.id); } catch (e) { send(ws, { type: 'followup_error', message: e.message }); } },
+  delegation_rework(ws, msg) { try { delegations.rework(msg.id, msg.comment); } catch (e) { send(ws, { type: 'followup_error', message: e.message }); } },
+  delegation_cancel(_ws, msg) { delegations.cancel(msg.id); },
+  delegation_delete(_ws, msg) { delegations.remove(msg.id); },
+  offer_status(ws, msg) { try { memoirs.setOfferStatus(msg.id, msg.status); } catch (e) { send(ws, { type: 'followup_error', message: e.message }); } },
+  offer_delete(_ws, msg) { memoirs.deleteOffer(msg.id); },
+  dutch_delete(_ws, msg) { memoirs.deleteDutch(msg.id); },
+  async profile_autofill(ws) {
+    try { send(ws, { type: 'profile_draft', profile: await assistant.autofill() }); } catch (e) { send(ws, { type: 'followup_error', message: e.message }); }
+  },
+  async meeting_brief(ws, msg) {
+    try { await meetings.briefNow(msg.id); } catch (e) { send(ws, { type: 'followup_error', message: e.message }); }
+  },
+
   client_files(ws) {
     send(ws, { type: 'client_files', files: clientFiles.list() });
   },

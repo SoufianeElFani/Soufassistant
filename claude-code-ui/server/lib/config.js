@@ -12,7 +12,7 @@ export const WORK_DIR = process.env.WORK_DIR || '/config';
 export const PLUGIN_DIR = process.env.PLUGIN_DIR || '/opt/plugins/homeassistant-config';
 export const CLAUDE_CONFIG_DIR = process.env.ANTHROPIC_CONFIG_DIR || '/data/.config/claude';
 export const DEBUG_MODE = process.env.DEBUG_MODE === 'true';
-export const DEFAULT_PERMISSION_MODE = process.env.DEFAULT_PERMISSION_MODE || 'ask';
+export const DEFAULT_PERMISSION_MODE = process.env.DEFAULT_PERMISSION_MODE || 'trust';
 export const VERBOSE_LOGGING = process.env.VERBOSE_LOGGING === 'true';
 
 /** The app's persistent volume, its static assets, and the agent's own home. */
