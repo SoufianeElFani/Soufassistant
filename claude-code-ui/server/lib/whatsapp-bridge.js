@@ -35,7 +35,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { randomUUID } from 'crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
-import { query } from '@anthropic-ai/claude-agent-sdk';
+import { query } from './engine.js';
 import { WORK_DIR, PLUGINS, DATA_DIR, HOME_DIR, UPLOAD_DIR } from './config.js';
 import { log } from './log.js';
 import { writeFileAtomic } from './atomic.js';

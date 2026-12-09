@@ -14,7 +14,7 @@
  * write a picture into the workspace); everything else goes through the run's
  * permission mode like any other action.
  */
-import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
+import { createSdkMcpServer, tool } from './engine.js';
 import { z } from 'zod';
 import { IMAGE_SERVER } from './config.js';
 import { imageTools } from './image-gen.js';

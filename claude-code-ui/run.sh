@@ -111,6 +111,14 @@ generate_ha_context() {
 CLAUDEMD
         bashio::log.info "Seeded user-editable CLAUDE.md at $claude_md"
     fi
+
+    # Portability (1.11.0): the skills in the cross-agent location too, so
+    # another agent (Codex, Copilot CLI, Gemini CLI…) run here finds the same
+    # ones. A symlink, never a copy: one set of skills to maintain.
+    mkdir -p "$HOME/.agents" "$HOME/.claude/skills"
+    if [ ! -e "$HOME/.agents/skills" ]; then
+        ln -s "$HOME/.claude/skills" "$HOME/.agents/skills"
+    fi
 }
 
 # (ha-mcp is configured directly in the Node server via mcpServers option)

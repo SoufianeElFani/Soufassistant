@@ -88,6 +88,10 @@ function describeOptions(options = {}) {
     // The words the system prompt adds (a custom prompt, or the preset's append).
     systemPromptText: typeof options.systemPrompt === 'string' ? options.systemPrompt : (options.systemPrompt?.append ?? null),
     includePartialMessages: !!options.includePartialMessages,
+    // Which provider the query was sent to (provider.js via engine.js): null on Claude.
+    baseUrl: options.env?.ANTHROPIC_BASE_URL ?? null,
+    envModel: options.env?.ANTHROPIC_MODEL ?? null,
+    hasMcpServers: Object.keys(options.mcpServers || {}),
   };
 }
 

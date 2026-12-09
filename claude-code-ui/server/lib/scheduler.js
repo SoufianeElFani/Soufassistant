@@ -27,7 +27,7 @@ import { workspaceRoot } from './workspace.js';
 import { randomUUID } from 'crypto';
 import { writeFileAtomic } from './atomic.js';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
-import { query } from '@anthropic-ai/claude-agent-sdk';
+import { query } from './engine.js';
 import {
   WORK_DIR, PLUGINS, SCHEDULED_FILE, SCHEDULER_TICK_MS, SCHEDULED_RUN_TIMEOUT_MS,
 } from './config.js';

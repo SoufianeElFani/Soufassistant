@@ -24,6 +24,11 @@ import * as redact from './redact.js';
 import { sensitivePassages } from './sensitive.js';
 import * as lexicon from './lexicon.js';
 import * as assistant from './assistant.js';
+import * as provider from './provider.js';
+import * as portability from './portability.js';
+import * as mcpHttp from './mcp-http.js';
+import { runtime } from './state.js';
+import { isAuthenticated } from './auth.js';
 import { readFileSync, statSync as statS, readdirSync as readdirS } from 'fs';
 
 const json = express.json({ limit: '1mb' });
@@ -38,8 +43,26 @@ function inWorkspace(rel) {
   return abs && abs !== workspaceRoot() ? abs : null;
 }
 
+/** Hub › Modèle: the provider, the portability test, the standard MCP door. */
+function registerModelRoutes(app) {
+  const view = () => ({ ...provider.publicView(), portability: portability.status(), mcp: mcpHttp.status() });
+  app.get('/api/provider', wrap(() => view()));
+  app.post('/api/provider', json, wrap((req) => {
+    provider.save(req.body || {});
+    // The model picker and the sign-in screen follow the switch in every tab.
+    runtime.cachedModels = provider.catalog() || [];
+    broadcast({ type: 'models', models: runtime.cachedModels, reset: !provider.active() });
+    broadcast({ type: 'auth_status', authenticated: isAuthenticated() });
+    broadcast({ type: 'provider_changed', active: provider.active(), label: provider.describe() });
+    return view();
+  }));
+  app.post('/api/provider/test', json, wrap(() => portability.start(() => broadcast({ type: 'portability_done' }))));
+  app.post('/api/mcp-server', json, wrap((req) => (req.body?.rotate ? mcpHttp.rotateToken() : mcpHttp.setEnabled(req.body?.enabled))));
+}
+
 export function registerHubRoutes(app) {
   registerVaultRoutes(app);
+  registerModelRoutes(app);
   // ── Reformuler (assistant.js): one quick call on a selection ──
   app.post('/api/rewrite', json, wrap(async (req) => ({ ok: true, text: await assistant.rewrite(req.body || {}) })));
   // ── Confidential drop folder: a file sent from the browser, wherever HA is reachable ──

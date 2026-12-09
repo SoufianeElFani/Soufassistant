@@ -18,7 +18,7 @@
  */
 import { mkdirSync, writeFileSync, existsSync } from 'fs';
 import path from 'path';
-import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
+import { createSdkMcpServer, tool } from './engine.js';
 import { z } from 'zod';
 import { log } from './log.js';
 import { IMAGE_SERVER, IMAGE_TOOL } from './config.js';

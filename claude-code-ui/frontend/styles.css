@@ -1824,6 +1824,7 @@ body.artifact-resizing iframe { pointer-events: none; }
 .hub-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 14px; }
 .hub-body > .session-menu-btn, .hub-body > a.session-menu-btn { margin: 6px 14px; display: inline-block; }
 .hub-body > .scheduled-form-label { padding: 0 14px; }
+.hub-model-fields > .scheduled-form-label { padding: 0 14px; }
 .hub-body > .usage-section-title { padding: 12px 14px 4px; }
 .hub-form { padding: 10px 14px; }
 .hub-row2 { display: grid; grid-template-columns: 70px 1fr; gap: 8px; }

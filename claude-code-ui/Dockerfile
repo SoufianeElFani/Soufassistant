@@ -118,7 +118,7 @@ WORKDIR /config
 
 # Copy application files
 # (bump SCRIPTS_VER to force Docker layer re-copy on next build)
-ARG SCRIPTS_VER=32
+ARG SCRIPTS_VER=33
 COPY server/index.js /opt/server/index.js
 COPY server/lib/ /opt/server/lib/
 COPY whatsapp-web/sidecar.mjs /opt/whatsapp-web/sidecar.mjs

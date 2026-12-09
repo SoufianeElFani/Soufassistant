@@ -78,6 +78,9 @@ loads the persisted state, and listens. Everything with behaviour lives in
 | `memoirs.js` | the offers memory and the Dutch notebook |
 | `meetings.js` | the day's Google Calendar meetings and briefs 30 min before |
 | `assist.js` | Soufassistant in HA Assist (package with rest_command + conversation automation, `/assist`), and the gas meter tool |
+| `engine.js` | **the one door to the Agent SDK** — `query`, `tool`, `createSdkMcpServer`, `forkSession`; applies the model provider to every call. No other module imports the SDK (a unit test checks this) |
+| `provider.js`, `gateway.js` | Hub › Modèle: which provider the agent runs on (Claude / Anthropic-compatible / LiteLLM), role mapping (`main`, `fast`), the env handed to the CLI; the LiteLLM gateway installed on first use under `/data/litellm` |
+| `mcp-http.js`, `portability.js` | the data layer as a standard MCP server (port 7682, bearer token, off by default); the five-check portability test |
 
 Rules that keep it readable: **no top-level side effects** beyond pure
 constants (the composition root does the starting); anything genuinely shared
@@ -1386,6 +1389,33 @@ The server writes it, not Claude, so this works in Chat/Cowork and with no permi
 Everything after `<!-- banque -->` is appended to the bank under a dated heading that links the note.
 Then `brainstorm_saved` → a toast with Open. Under the shield the folder is `Confidentiel/Brainstorms`.
 The env var `BRAINSTORM_DIR` overrides the folder (tests).
+
+## Model independence (1.11.0)
+
+Goal: the user can switch to another AI provider (imposed by their IT, or after the
+Claude subscription ends) almost transparently. Keep it that way:
+
+- **Never import `@anthropic-ai/claude-agent-sdk` outside `server/lib/engine.js`.**
+  `engine.query()` merges `provider.providerEnv()` over the caller's env and runs
+  `mapModel()` on `options.model`, so callers keep asking for `sonnet`, `haiku` or a
+  Claude id and get the active provider's `main` / `fast` model.
+- The switch is Claude Code's own: `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`,
+  `ANTHROPIC_API_KEY=""`, `ANTHROPIC_MODEL`, `ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL`,
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`. `anthropic` providers are called
+  directly; `litellm` ones through the local gateway (`127.0.0.1:4000`, model names
+  `main` and `fast`, `drop_params: true`, keys passed as env, never in its config file).
+- With another provider active, `isAuthenticated()` is true without Claude credentials
+  and `isSubscriptionAuth()` is false (no plan meters, no auto-continue). The picker gets
+  `provider.catalog()` instead of `supportedModels()`; switching back broadcasts
+  `models` with `reset: true` so the browser restores its static list.
+- Prefer open formats for anything new the assistant learns or keeps: Markdown/JSON
+  data, `SKILL.md` skills, MCP tools, CLI commands. Avoid new hard dependencies on
+  Anthropic-only features (server tools, claude.ai connectors).
+- `mcp-http.js` exposes only the data layer (`managerTools` + `recallTools`), with
+  `managerPrompt()` as the server's `instructions`. Stateless Streamable HTTP, a fresh
+  `McpServer` per request. Node 18 needs the `globalThis.crypto` polyfill at the top.
+- `portability.js` checks: reply, Read a temp file, `ha-tools state sun.sun`,
+  `search_conversations`, knowing the `homeassistant-config` skill. Read-only `canUseTool`.
 
 ## Manager toolkit (1.9.1)
 

@@ -19,7 +19,7 @@
 import path from 'path';
 import { randomBytes, timingSafeEqual } from 'crypto';
 import { existsSync, readFileSync, writeFileSync } from 'fs';
-import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
+import { query, tool, createSdkMcpServer } from './engine.js';
 import { z } from 'zod';
 import { writeFileAtomic } from './atomic.js';
 import { DATA_DIR, WORK_DIR, SUPERVISOR_URL } from './config.js';

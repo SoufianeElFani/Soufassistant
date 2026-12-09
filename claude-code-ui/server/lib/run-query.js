@@ -19,7 +19,8 @@
  * fixes. Keeping the channel open until every background task this run
  * spawned has actually finished defers that close until it is genuinely safe.
  */
-import { query } from '@anthropic-ai/claude-agent-sdk';
+import { query, mapModel } from './engine.js';
+import { catalog as providerCatalog } from './provider.js';
 import {
   WORK_DIR, PLUGINS, EFFORT_LEVELS, DEFAULT_PERMISSION_MODE, STALL_WARN_MS, STALL_CHECK_MS,
 } from './config.js';
@@ -168,7 +169,7 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
       : `message added to the working turn: promptLen=${text.length}`);
     if (model && model !== existing.model) {
       existing.model = model;
-      existing.q.setModel(model).catch((e) => log('WARN', `setModel on backgrounded run failed: ${e?.message || e}`));
+      existing.q.setModel(mapModel(model)).catch((e) => log('WARN', `setModel on backgrounded run failed: ${e?.message || e}`));
     }
     // Mode changes for ask/acceptEdits/bypass/plan are already picked up live by
     // makeCanUseTool reading run.permissionMode at call time; a run that
@@ -391,7 +392,8 @@ export async function runQuery(ws, { text, permissionMode, model, effort, mode, 
   // and the catch means an older CLI simply leaves the static list in place.
   const reportModelCatalog = async (q) => {
     try {
-      const rows = await q.supportedModels();
+      // Under another provider the CLI's catalog would list Claude models it cannot reach.
+      const rows = providerCatalog() || await q.supportedModels();
       const models = (rows || []).map(({ value, resolvedModel, displayName, description }) =>
         ({ value, resolvedModel, displayName, description }));
       if (!models.length) return;

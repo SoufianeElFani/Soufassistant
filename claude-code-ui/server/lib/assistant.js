@@ -18,7 +18,7 @@
 import { randomUUID } from 'crypto';
 import { existsSync, readFileSync } from 'fs';
 import path from 'path';
-import { query } from '@anthropic-ai/claude-agent-sdk';
+import { query } from './engine.js';
 import { writeFileAtomic } from './atomic.js';
 import { DATA_DIR, WORK_DIR } from './config.js';
 import { MCP_FREE_SETTINGS } from './mcp.js';

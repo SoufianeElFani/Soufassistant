@@ -15,7 +15,7 @@
  * e-mails: sendUpdates=none). Read tools are auto-allowed; the two that create
  * something go through the permission mode like any other action.
  */
-import { tool } from '@anthropic-ai/claude-agent-sdk';
+import { tool } from './engine.js';
 import { z } from 'zod';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import path from 'path';

@@ -68,10 +68,21 @@ export function ensureModelOption(id) {
 // options track whatever the CLI currently offers instead of a hand-maintained
 // list that goes stale. The static options in index.html are only the fallback
 // shown before the first turn of a session.
-export function applyModelCatalog(models) {
+// The static list, put back when Hub › Modèle switches back to Claude (`reset`).
+const FALLBACK_OPTIONS = modelSelect.innerHTML;
+
+export function applyModelCatalog(models, { reset = false } = {}) {
+  const stored = localStorage.getItem('model');
+  if (reset && !models?.length) {
+    modelSelect.innerHTML = FALLBACK_OPTIONS;
+    if (stored) { ensureModelOption(stored); modelSelect.value = stored; }
+    return;
+  }
   if (!Array.isArray(models) || !models.length) return;
   const prevValue = modelSelect.value;
-  const stored = localStorage.getItem('model');
+  // Another provider's catalog: a remembered Claude id is not one of its models
+  // (it is kept in localStorage, so switching back to Claude restores it).
+  const foreign = !models.some((m) => /^claude-/.test(m.value));
 
   modelSelect.textContent = '';
   for (const m of models) {
@@ -88,6 +99,8 @@ export function applyModelCatalog(models) {
 
   if (stored && hasValue(stored)) {
     modelSelect.value = stored;
+  } else if (foreign) {
+    modelSelect.value = models[0].value;
   } else if (stored && rowForResolved(stored)) {
     modelSelect.value = rowForResolved(stored).value;
   } else if (stored) {

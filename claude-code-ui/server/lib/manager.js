@@ -11,7 +11,7 @@
  * Fiche writes are refused outside a confidential conversation, because the
  * folder is synced to the Drive and must hold pseudonyms only.
  */
-import { tool } from '@anthropic-ai/claude-agent-sdk';
+import { tool } from './engine.js';
 import { z } from 'zod';
 import * as followups from './followups.js';
 import * as fiches from './client-files.js';

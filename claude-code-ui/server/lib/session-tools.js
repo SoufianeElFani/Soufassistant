@@ -11,7 +11,7 @@
  * changed through Claude's file tools (Write/Edit/MultiEdit/NotebookEdit) in a
  * conversation run with checkpointing are tracked; Bash changes are not.
  */
-import { query, forkSession } from '@anthropic-ai/claude-agent-sdk';
+import { query, forkSession } from './engine.js';
 import { writeFileAtomic } from './atomic.js';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs';
 import path from 'path';

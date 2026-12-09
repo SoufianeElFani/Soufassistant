@@ -114,6 +114,9 @@ jobs:
               import { query } from '@anthropic-ai/claude-agent-sdk';
               if (typeof query !== 'function') throw new Error('query is not exported as a function');
               console.log('ok: query()');
+              const { StreamableHTTPServerTransport } = await import('@modelcontextprotocol/sdk/server/streamableHttp.js');
+              if (typeof StreamableHTTPServerTransport !== 'function') throw new Error('MCP SDK missing');
+              console.log('ok: MCP SDK');
             "
 
   version:

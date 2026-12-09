@@ -10,7 +10,7 @@
  * conversation, so nothing new leaves. Older conversations are named in the
  * background, newest first, a few at a time.
  */
-import { query } from '@anthropic-ai/claude-agent-sdk';
+import { query } from './engine.js';
 import { WORK_DIR } from './config.js';
 import { MCP_FREE_SETTINGS } from './mcp.js';
 import { listSessions, firstPrompt } from './sessions.js';

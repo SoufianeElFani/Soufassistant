@@ -10,10 +10,13 @@ import { existsSync, statSync } from 'fs';
 import { spawn } from 'child_process';
 import path from 'path';
 import { CLAUDE_CONFIG_DIR } from './config.js';
+import { active as otherProvider } from './provider.js';
 
 const CREDENTIALS_FILE = () => path.join(CLAUDE_CONFIG_DIR, '.credentials.json');
 
 export function isAuthenticated() {
+  // Another model provider (Hub › Modèle) needs no Claude sign-in at all.
+  if (otherProvider()) return true;
   if (process.env.ANTHROPIC_API_KEY) return true;
   return existsSync(CREDENTIALS_FILE());
 }
@@ -37,6 +40,7 @@ export function isAuthError(msg) {
  * against.
  */
 export function isSubscriptionAuth() {
+  if (otherProvider()) return false;
   return !process.env.ANTHROPIC_API_KEY && existsSync(CREDENTIALS_FILE());
 }
 

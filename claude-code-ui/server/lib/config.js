@@ -112,6 +112,15 @@ export const SHARE_DIR = process.env.SHARE_DIR || path.join(WORK_DIR, 'www', 'so
 export const BROWSER_PROFILE_DIR = process.env.BROWSER_PROFILE_DIR || path.join(DATA_DIR, 'cache', 'browser-profile');
 export const CHROME_PATH = process.env.CHROME_PATH || '/usr/bin/chromium';
 
+// 1.11.0: model independence — which provider the agent runs on (provider.js),
+// the built-in LiteLLM gateway (gateway.js), and the standard MCP door (mcp-http.js).
+export const PROVIDER_FILE = path.join(DATA_DIR, 'model-provider.json');
+export const GATEWAY_DIR = process.env.GATEWAY_DIR || path.join(DATA_DIR, 'litellm');
+export const GATEWAY_PORT = parseInt(process.env.GATEWAY_PORT || '4000', 10);
+export const MCP_PORT = parseInt(process.env.MCP_PORT || '7682', 10);
+export const MCP_FILE = path.join(DATA_DIR, 'mcp-server.json');
+export const PORTABILITY_FILE = path.join(DATA_DIR, 'portability.json');
+
 /** Custom titles and pins for conversations (the Sessions panel). */
 export const SESSION_META_FILE = path.join(DATA_DIR, 'session-meta.json');
 

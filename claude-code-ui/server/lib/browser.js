@@ -15,7 +15,7 @@
  * Page content is untrusted: the tool descriptions say so, and actions that
  * change something (click, type, select, press) go through the permission mode.
  */
-import { tool } from '@anthropic-ai/claude-agent-sdk';
+import { tool } from './engine.js';
 import { z } from 'zod';
 import { existsSync, mkdirSync } from 'fs';
 import { BROWSER_PROFILE_DIR, CHROME_PATH } from './config.js';

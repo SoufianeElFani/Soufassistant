@@ -79,6 +79,10 @@ import { runQuery } from './lib/run-query.js';
 import * as autoContinue from './lib/auto-continue.js';
 import * as notifier from './lib/notify.js';
 import * as planUsage from './lib/plan-usage.js';
+import * as provider from './lib/provider.js';
+import * as portability from './lib/portability.js';
+import * as mcpHttp from './lib/mcp-http.js';
+import { runtime } from './lib/state.js';
 
 // ── HTTP ─────────────────────────────────────────────────────────────────────
 const app = express();
@@ -324,6 +328,10 @@ attach(wss);
 // Injecting it here keeps the module graph one-way.
 autoContinue.setResumeRunner(runQuery);
 
+// The model provider first: every query below, from the first one, runs on it.
+provider.load();
+if (provider.catalog()) runtime.cachedModels = provider.catalog();
+portability.load();
 sanitizeMcpState();
 loadActive();
 loadSkillsConfig();
@@ -337,6 +345,7 @@ team.load();
 followups.load();
 loadWhatsApp();
 memoryReview.load();
+mcpHttp.load();            // the standard MCP door, when turned on in Hub › Modèle
 cleanupUploads();          // drop attachments older than a week
 refreshHaLinks();          // populate entity/automation link targets
 planUsage.startPolling();  // plan limits for the Usage panel while a tab is open
@@ -357,5 +366,6 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`  ESPHome capability: ${ENABLE_ESPHOME ? `on (${ESPHOME_CONFIG_DIR || 'no config dir'})` : 'off'}`);
   console.log(`  Auto-continue on limit: ${autoContinue.autoContinue.enabled ? 'on' : 'off'} ` +
     `(${isSubscriptionAuth() ? 'subscription' : 'api-key'} auth)`);
+  console.log(`  Model provider: ${provider.describe()}`);
   console.log(`  Verbose logging: ${VERBOSE_LOGGING ? 'on' : 'off'}`);
 });

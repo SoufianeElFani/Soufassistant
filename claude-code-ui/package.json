@@ -16,6 +16,7 @@
   },
   "//scripts": "NODE_PATH is cleared because some hosts export a global one, which would otherwise satisfy imports from outside this project and hide a missing dependency.",
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "express": "^4.21.0",
     "puppeteer-core": "^24.0.0",
     "ws": "^8.18.0"

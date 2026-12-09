@@ -143,7 +143,7 @@ export function handleServerMessage(msg) {
       // The SDK's own model catalog — account-filtered, same list the CLI's
       // /model picker uses. Rebuilds the dropdown; the static options in
       // index.html are only the fallback shown before the first turn.
-      applyModelCatalog(msg.models);
+      applyModelCatalog(msg.models, { reset: !!msg.reset });
       break;
 
     case 'ha_links': {

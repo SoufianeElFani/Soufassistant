@@ -1,6 +1,8 @@
 /*
  * The Hub — one header panel for what makes the assistant yours, in tabs:
  *
+ *   Modèle      which AI model the assistant runs on (Claude, OpenRouter, OpenAI, Gemini,
+ *               Azure…), the portability test, and the standard MCP server for other agents
  *   Agents      custom assistants (GPTs-style): instructions, mode, model, skills
  *   Memory      what Claude remembers about you, editable (its auto-memory files)
  *   Projects    a project's instructions and knowledge documents
@@ -22,7 +24,7 @@ import { secretField, reveal } from './confidential.js';
 import { showToast } from './toast.js';
 import { listAgentsCache } from './toolbox.js';
 
-const TABS = [['confidential', 'Confidentiel'], ['agents', 'Agents'], ['memory', 'Memory'], ['projects', 'Projects'], ['connectors', 'Connectors'], ['apps', 'Apps'], ['shared', 'Shared'], ['whatsapp', 'WhatsApp']];
+const TABS = [['confidential', 'Confidentiel'], ['model', 'Modèle'], ['agents', 'Agents'], ['memory', 'Memory'], ['projects', 'Projects'], ['connectors', 'Connectors'], ['apps', 'Apps'], ['shared', 'Shared'], ['whatsapp', 'WhatsApp']];
 let tab = 'agents';
 let apps = [];
 
@@ -89,7 +91,7 @@ function render() {
     tabsEl.appendChild(b);
   }
   body.innerHTML = '';
-  ({ confidential: renderConfidential, agents: renderAgents, memory: renderMemory, projects: renderProjects, connectors: renderConnectors, apps: renderApps, shared: renderShared, whatsapp: renderWhatsApp })[tab]();
+  ({ confidential: renderConfidential, model: renderModel, agents: renderAgents, memory: renderMemory, projects: renderProjects, connectors: renderConnectors, apps: renderApps, shared: renderShared, whatsapp: renderWhatsApp })[tab]();
 }
 const note = (t) => el('div', 'usage-note hub-note', t);
 const row = (title, sub, actions = [], onclick) => {
@@ -311,6 +313,107 @@ async function renderConnectors() {
   body.appendChild(note(c.browser
     ? 'Ready. Ask Claude to use a website (“go to … and fill in …”): it drives a real Chromium and you watch it live in the viewer. Clicks and typing ask for your permission unless you allowed them.'
     : 'Chromium is not installed in this app image.'));
+}
+
+// ── Modèle: provider, portability test, MCP server ──
+let modelPoll = null;
+const GATEWAY_PHASE = { installing: 'Installation de LiteLLM (quelques minutes, une seule fois)…', starting: 'Démarrage de la passerelle LiteLLM…', running: 'Passerelle LiteLLM active.', error: 'Passerelle LiteLLM en erreur' };
+
+async function renderModel() {
+  clearTimeout(modelPoll);
+  const p = await api('/api/provider');
+  if (tab !== 'model') return;
+  if (!p.ok) { body.appendChild(note(p.error || 'Indisponible.')); return; }
+  const presets = p.presets || [];
+  const byId = Object.fromEntries(presets.map((x) => [x.id, x]));
+
+  body.appendChild(el('div', 'usage-section-title', 'Fournisseur du modèle'));
+  body.appendChild(note('Soufassistant fonctionne sur Claude par défaut. Tu peux le faire tourner sur un autre modèle : skills, outils, mémoire, Suivis et conversations restent les mêmes. Seul le « cerveau » change.'));
+  body.appendChild(note(p.active ? `Actif : ${p.roles.main.model}${p.roles.fast.model && p.roles.fast.model !== p.roles.main.model ? ` (rapide : ${p.roles.fast.model})` : ''}.` : 'Actif : Claude.'));
+  const gw = p.gateway || {};
+  if (p.kind === 'litellm' && gw.phase !== 'off') body.appendChild(note(`${GATEWAY_PHASE[gw.phase] || gw.phase}${gw.error ? ` — ${gw.error}` : ''}`));
+
+  const presetSel = select(presets.map((x) => [x.id, x.label]), byId[p.preset] ? p.preset : (p.kind === 'claude' ? 'claude' : `${p.kind === 'litellm' ? 'litellm' : 'anthropic'}-custom`));
+  const help = note('');
+  const baseUrl = input(p.baseUrl, 'https://…');
+  const key = secretField(input('', p.hasKey ? `Clé enregistrée (${p.keyTail}) — laisser vide pour la garder` : 'Clé d\'API'));
+  const main = input(p.roles.main.model, 'modèle principal');
+  const fast = input(p.roles.fast.model, 'modèle rapide (facultatif)');
+  const apiVersion = input(p.roles.main.apiVersion, '2025-04-01-preview');
+  const ctxTokens = input(p.contextTokens ? String(p.contextTokens) : '', '200000 par défaut', 'number');
+  const fields = el('div', 'hub-model-fields');
+  const fBase = field('Adresse', baseUrl);
+  const fVersion = field('Version d\'API (Azure)', apiVersion);
+  fields.append(help, fBase, field('Clé d\'API', key), field('Modèle principal (conversations, Assist, tâches)', main), field('Modèle rapide (titres, mémoire)', fast), fVersion, field('Fenêtre de contexte en tokens (facultatif)', ctxTokens));
+  const sync = (fromUser) => {
+    const pr = byId[presetSel.value] || {};
+    fields.classList.toggle('hidden', pr.kind === 'claude');
+    help.textContent = pr.help || '';
+    fBase.firstChild.textContent = pr.kind === 'litellm' ? 'Adresse (facultatif ; obligatoire pour Azure)' : 'Adresse';
+    fVersion.classList.toggle('hidden', pr.id !== 'azure');
+    if (fromUser) {
+      baseUrl.value = pr.baseUrl || '';
+      main.value = pr.main || '';
+      fast.value = pr.fast || '';
+      apiVersion.value = pr.apiVersion || '';
+      ctxTokens.value = pr.contextTokens ? String(pr.contextTokens) : '';
+    }
+  };
+  presetSel.onchange = () => sync(true);
+  sync(false);
+  const saveBtn = button('Enregistrer', null, async () => {
+    const pr = byId[presetSel.value] || {};
+    saveBtn.disabled = true;
+    const r = await api('/api/provider', { kind: pr.kind, preset: pr.id, baseUrl: baseUrl.value, apiKey: key.value, contextTokens: ctxTokens.value,
+      roles: { main: { model: main.value, apiVersion: apiVersion.value }, fast: { model: fast.value, apiVersion: apiVersion.value } } });
+    saveBtn.disabled = false;
+    if (r.ok) { showToast(pr.kind === 'claude' ? 'Retour sur Claude.' : 'Fournisseur enregistré. Lance le test de portabilité pour vérifier.'); render(); }
+    else showToast(r.error, { kind: 'error', timeout: 12000 });
+  });
+  body.append(field('Fournisseur', presetSel), fields, saveBtn);
+  body.appendChild(note('Clés gardées sur le Green (/data, lisibles par l\'app seulement), jamais affichées. Avec un autre fournisseur : pas de jauges d\'usage Claude, et la recherche web intégrée n\'est disponible que si le fournisseur la propose.'));
+
+  // Portability test
+  const pt = p.portability || {};
+  body.appendChild(el('div', 'usage-section-title', 'Test de portabilité'));
+  body.appendChild(note('Cinq demandes types envoyées au modèle actif (répondre, lire un fichier, ha-tools, un outil de Soufassistant, une skill). Lecture seule. Compte 1 à 5 minutes.'));
+  if (pt.running) body.appendChild(note(`En cours : ${pt.current || '…'}`));
+  else body.appendChild(button('Lancer le test', null, async () => {
+    const r = await api('/api/provider/test', {});
+    if (!r.ok) showToast(r.error, { kind: 'error' });
+    render();
+  }));
+  const rep = pt.report;
+  if (rep) {
+    body.appendChild(note(`Dernier test : ${when(rep.at)} — ${rep.provider} — ${rep.passed}/${rep.total} réussis.`));
+    for (const x of rep.results || []) body.appendChild(row(`${x.ok ? '✅' : '❌'} ${x.label}`, `${Math.round(x.ms / 1000)} s · ${x.detail}`));
+  }
+
+  // Standard MCP server
+  const m = p.mcp || {};
+  body.appendChild(el('div', 'usage-section-title', 'Serveur MCP (pour d\'autres assistants)'));
+  body.appendChild(note('Expose Suivis, fiches clients, mémoire des offres, carnet de néerlandais et recherche dans les conversations en MCP standard, avec tes règles de travail. Copilot (VS Code), Codex, Gemini CLI ou ChatGPT peuvent alors s\'en servir. Ni navigateur, ni mails, ni WhatsApp, ni écriture dans Home Assistant.'));
+  body.appendChild(button(m.enabled ? 'Désactiver' : 'Activer', null, async () => { await api('/api/mcp-server', { enabled: !m.enabled }); render(); }));
+  if (m.enabled) {
+    const lanUrl = `http://${location.hostname}:${m.port}${m.path}`;
+    body.appendChild(note(`${m.listening ? 'En écoute' : 'Pas en écoute (port occupé ? voir le journal)'} sur le port ${m.port}. Depuis le réseau : ouvre d'abord le port ${m.port} dans Paramètres › Applications › Soufassistant › Réseau, puis utilise ${lanUrl}.`));
+    const tok = secretField(input(m.token));
+    tok.readOnly = true;
+    const conf = JSON.stringify({ servers: { soufassistant: { type: 'http', url: lanUrl, headers: { Authorization: `Bearer ${m.token}` } } } }, null, 2);
+    body.append(field('Jeton', tok),
+      button('Copier la config VS Code (.vscode/mcp.json)', null, () => copyText(conf, 'Configuration copiée.')),
+      button('Nouveau jeton', 'L\'ancien cesse de fonctionner', async () => { await api('/api/mcp-server', { rotate: true }); render(); }));
+  }
+
+  body.appendChild(el('div', 'usage-section-title', 'Ce qui reste portable'));
+  body.appendChild(note('Instructions : AGENTS.md (standard lu par Copilot, Codex, Gemini…), importé par CLAUDE.md. Skills : format SKILL.md, aussi visibles dans ~/.agents/skills. Outils maison : ce serveur MCP et la commande ha-tools. Données : Suivis, offres, fiches et mémoire en JSON / Markdown dans /data et le workspace.'));
+
+  if (pt.running || ['installing', 'starting'].includes(gw.phase)) modelPoll = setTimeout(() => { if (tab === 'model' && !panel.classList.contains('hidden')) render(); }, 3000);
+}
+
+async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); showToast(done); }
+  catch { window.prompt('Copier :', text); }
 }
 
 // ── Published apps ──

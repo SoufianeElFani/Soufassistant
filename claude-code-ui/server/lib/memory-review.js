@@ -15,7 +15,7 @@
  */
 import path from 'path';
 import { existsSync, readFileSync } from 'fs';
-import { query } from '@anthropic-ai/claude-agent-sdk';
+import { query } from './engine.js';
 import { WORK_DIR, DATA_DIR } from './config.js';
 import { writeFileAtomic } from './atomic.js';
 import { MCP_FREE_SETTINGS } from './mcp.js';

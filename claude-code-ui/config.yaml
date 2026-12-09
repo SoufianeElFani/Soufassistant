@@ -1,5 +1,5 @@
 name: "Soufassistant"
-version: "1.10.1"
+version: "1.11.0"
 slug: "soufassistant"
 # Prebuilt by CI (.github/workflows/build.yml) and public on GHCR, so Supervisor
 # pulls instead of building on the Green. CI publishes a version only when
@@ -52,6 +52,15 @@ backup_exclude:
   - "esphome/venv/**"
   - ".local/share/uv"
   - ".local/share/uv/**"
+  - "litellm/venv"
+  - "litellm/venv/**"
+# Hub › Modèle › Serveur MCP: the assistant's own tools for other agents
+# (server/lib/mcp-http.js). Closed by default — opening it here, with the token
+# shown in the Hub, is what lets an agent on another machine use them.
+ports:
+  7682/tcp: null
+ports_description:
+  7682/tcp: "Serveur MCP (Hub › Modèle) — fermé par défaut"
 options:
   anthropic_api_key: ""
   default_permission_mode: trust

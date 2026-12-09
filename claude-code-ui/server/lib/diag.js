@@ -17,7 +17,7 @@
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs';
 import path from 'path';
-import { query } from '@anthropic-ai/claude-agent-sdk';
+import { query } from './engine.js';
 import {
   WORK_DIR, CLAUDE_CONFIG_DIR, STORE_DIR, HOME_DIR, PLUGINS, SUPERVISOR_URL,
 } from './config.js';

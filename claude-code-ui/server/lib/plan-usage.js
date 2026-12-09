@@ -20,7 +20,7 @@
  * slow timer while at least one browser is connected. Never more often than
  * MIN_INTERVAL_MS, and never two fetches at once.
  */
-import { query } from '@anthropic-ai/claude-agent-sdk';
+import { query } from './engine.js';
 import { WORK_DIR } from './config.js';
 import { log, vlog } from './log.js';
 import { anyQuery, anyRunning } from './runs.js';

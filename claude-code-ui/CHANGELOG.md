@@ -1,3 +1,25 @@
+## 1.11.0
+**Model independence: the assistant no longer depends on Claude.** If your company's IT imposes another provider, or the Claude subscription stops, you switch in one place and keep everything else: skills, tools, memory, Suivis, conversations.
+
+**Hub › Modèle**
+- Choose what the assistant runs on: Claude (the default, unchanged), OpenRouter (Gemini, GPT, Llama, Qwen, free models…), DeepSeek, Ollama on another PC, any Anthropic-compatible address, or, through the built-in LiteLLM gateway, OpenAI, Google Gemini, Azure OpenAI and about a hundred other providers.
+- Two models: a main one (conversations, Assist, delegated and scheduled tasks) and a fast one (titles, memory review). Every model choice the app makes, including the one a browser remembered, is translated to these two.
+- No Claude sign-in is needed while another provider is active. The model picker shows that provider's models; switching back to Claude restores the usual list.
+- Keys stay on the box (0600 under /data) and never reach the browser. While on another provider, nothing is sent to Anthropic (no telemetry or update checks).
+- LiteLLM installs itself on first use (a few minutes, once), into /data, and is left out of backups.
+
+**Test de portabilité**
+- Five typical requests sent to the active model, each checked: answer, read a file, use ha-tools, use one of Soufassistant's tools, know its skills. Read-only. The last report stays visible, so you know in advance what would still work.
+
+**A standard MCP server for other assistants**
+- Off by default. When turned on, Suivis, client fiches (read-only), the offers memory, the Dutch notebook and search in past conversations are served over standard MCP (port 7682, with a token), along with your working rules. GitHub Copilot in VS Code, Codex, Gemini CLI or ChatGPT can then use the same data.
+- No browser, mail, WhatsApp, publishing or Home Assistant actions through it.
+- A button copies the ready-made `.vscode/mcp.json`.
+
+**Under the hood**
+- Every call to the agent engine goes through one module (`server/lib/engine.js`). If the engine itself ever has to change, that is the one file to replace.
+- Skills are also visible in `~/.agents/skills`, the shared location other agents read.
+
 ## 1.10.1
 **The side menu scrolls on a phone.**
 - Since the *Travail* entries were added, the menu was taller than a phone screen, and its bottom (Réglages, plan usage) was cut off. It now scrolls, on a phone and on a short laptop screen. The recent conversations shrink first and keep their own scroll.
